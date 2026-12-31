@@ -8,7 +8,7 @@ await p.addInitScript(()=>{window.__n=[];const o=ServiceWorkerRegistration.proto
 // alta de productos
 await p.click('[data-a=empezar]');await p.fill('[name=nombre]','Sabritas con sal');await p.fill('[name=precio]','20');await p.fill('[name=stock]','7');await p.click('.elige label:has-text("Papitas")');await shot('01-alta');
 await p.click('button:text("Guardar y agregar otro")');await p.waitForSelector('.listo');await p.fill('[name=nombre]','Sabritas con sal');await p.fill('[name=precio]','9');await p.click('button:text("Guardar producto")');await p.waitForSelector('.error');assert.match(await txt('.error'),/Ya tienes/);
-await p.fill('[name=nombre]','<b>Boing</b> "x"');await p.fill('[name=stock]','30');await p.fill('[name=catnueva]','Jugos');await p.click('summary');await p.fill('[name=costo]','5');await p.fill('[name=prov]','Lupita');await p.fill('[name=codigo]','7501234567890');await p.click('button:text("Guardar producto")');await p.waitForSelector('dialog',{state:'hidden'});
+await p.fill('[name=nombre]','<b>Boing</b> "x"');await p.fill('[name=stock]','30');await p.fill('[name=catnueva]','Jugos');await p.click('summary');await p.fill('[name=costo]','5');await p.fill('[name=provnuevo]','Lupita');await p.fill('[name=codigo]','7501234567890');await p.click('button:text("Guardar producto")');await p.waitForSelector('dialog',{state:'hidden'});
 // venta: 2 sabritas -> quedan 5 = mínimo -> aviso
 await p.click('.ficha:has-text("Sabritas")');await p.click('.ficha:has-text("Sabritas")');
 await p.keyboard.type('7501234567890',{delay:2});await p.keyboard.press('Enter');

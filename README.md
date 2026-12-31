@@ -11,4 +11,7 @@ Los productos y las ventas se guardan solo en el dispositivo donde se usa; aquí
 
 ## Para publicar cambios
 Subir el número de `VERSION` en `sw.js`; así los iPads reciben la versión nueva.
-Pruebas: `node --test pruebas/core.test.js` y `node pruebas/e2e.js` (necesita Playwright).
+Pruebas: `node --test pruebas/core.test.js`, `node pruebas/e2e.js`, `node pruebas/persistencia.js` y `node pruebas/candado.js` (necesitan Playwright).
+
+## Contraseña
+Se crea en la app, en Ajustes. No está en este código ni en las copias: solo queda su huella en el dispositivo. Evita que alguien entre a la app, pero no cifra los datos.

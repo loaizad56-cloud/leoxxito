@@ -44,6 +44,7 @@ const TRAZOS = {
   campana: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
   lupa: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
   padres: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14c2.2.7 3.5 2.6 3.5 5"/>',
+  candado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   atras: '<path d="m14.5 6-6 6 6 6"/>', sigue: '<path d="m9.5 6 6 6-6 6"/>',
   mas: '<path d="M12 5v14M5 12h14"/>', menos: '<path d="M5 12h14"/>', cerrar: '<path d="m6 6 12 12M18 6 6 18"/>',
   camara: '<path d="M4 8h4l1.5-2.5h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.2"/>',
@@ -141,6 +142,7 @@ function avisoDelDia() {
 
 /* ---------- toasts y hojas ---------- */
 function toast(txt, accion, clase = '') {
+  if (Candado.cerrado) return Candado.despues(() => toast(txt, accion, clase));
   const d = document.createElement('div'); d.className = 'toast ' + clase;
   d.innerHTML = `<span>${esc(txt)}</span>${accion ? `<button data-a="${accion[1]}" data-v="${esc(accion[2] || '')}">${esc(accion[0])}</button>` : ''}`;
   const c = $('#toasts'); [...c.children].filter(y => y.firstChild.textContent === txt).forEach(y => y.remove()); while (c.children.length > 1) c.firstChild.remove();
@@ -151,6 +153,7 @@ function abrirHoja(titulo, cuerpo, pie = '', clase = '') {
   hoja.className = clase;
   hoja.innerHTML = `<header><h2 id="hoja-titulo" tabindex="-1">${esc(titulo)}</h2><button class="redondo" data-a="cerrar" aria-label="Cerrar">${ico('cerrar')}</button></header><div class="cuerpo">${cuerpo}</div>${pie ? `<footer>${pie}</footer>` : ''}`;
   if (!hoja.open) hoja.showModal();
+  if (Candado.cerrado) return Candado.encima();
   $('#hoja-titulo').focus();
 }
 const cerrarHoja = () => { if (hoja.open) hoja.close(); };
@@ -166,7 +169,7 @@ function pintarMenu() {
   const bajos = porAgotarse().length;
   const b = (id, t, n = 0) => `<button data-a="ir" data-v="${id}" ${S.vista === id ? 'aria-current="page"' : ''}>${ico(id)}<span>${t}</span>${n ? `<b aria-label="${n} pendientes">${n}</b>` : ''}</button>`;
   $('#menu').innerHTML = `<div class="marca"><i>${LEON}</i>${LOGO}</div>${b('vender', 'Vender')}${b('ventas', 'Ventas')}${b('inventario', 'Inventario')}${b('pedidos', 'Pedidos')}${b('padres', 'Padres')}
-    <button class="campana" data-a="avisos">${ico('campana')}<span>Avisos</span>${bajos ? `<b class="alerta" aria-label="${bajos} productos por surtir">${bajos}</b>` : ''}</button>${b('ajustes', 'Ajustes')}`;
+    <button class="campana" data-a="avisos">${ico('campana')}<span>Avisos</span>${bajos ? `<b class="alerta" aria-label="${bajos} productos por surtir">${bajos}</b>` : ''}</button>${b('ajustes', 'Ajustes')}${Candado.datos ? `<button class="cerrojo" data-a="bloquear">${ico('candado')}<span>Bloquear</span></button>` : ''}`;
 }
 
 /* ---------- vender ---------- */
@@ -446,15 +449,17 @@ let fotoNueva; // undefined: sin cambios, '' quitar, data: nueva
 function hojaProducto(id, inicial = {}) {
   const p = id ? S.productos.get(id) : { nombre: '', cat: S.cat || inicial.cat || '', precio: 0, costo: 0, stock: '', min: '', unidad: 'pza', codigo: '', prov: inicial.prov || '', caja: '', ...inicial };
   fotoNueva = undefined; const pesos = c => c ? String(c / 100) : '', foto = id && S.fotos.get(id);
-  abrirHoja(id ? 'Editar producto' : 'Producto nuevo', `<form id="f-prod" data-v="${esc(id || '')}" autocomplete="off">
+  const chips = (campo, l) => `<div class="rapidas">${l.map(([v, t]) => `<button type="button" data-a="poner-en" data-n="${campo}" data-v="${v}">${t}</button>`).join('')}</div>`, provs = [...S.provs.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  abrirHoja(id ? 'Editar producto' : 'Producto nuevo', `<form id="f-prod" data-v="${esc(id || '')}" ${p.cat ? 'data-cat="1"' : ''} ${p.prov || id ? 'data-prov="1"' : ''} autocomplete="off">
     <div class="principal"><label class="foto" id="foto">${foto ? `<img src="${esc(foto)}" alt="">` : ico('camara') + '<span>Foto</span>'}<input type="file" accept="image/*" name="foto" aria-label="Foto del producto"></label>
-    <div><label class="campo"><span>Nombre</span><input name="nombre" value="${esc(p.nombre)}" placeholder="Sabritas con sal" autocapitalize="sentences" maxlength="80"></label>
-    <div class="par"><label class="campo"><span>Precio de venta</span><input name="precio" inputmode="decimal" value="${pesos(p.precio)}" placeholder="0"></label>${id ? `<div class="campo"><span>Hay</span><button type="button" class="falso" data-a="contar" data-v="${esc(id)}">${cant(p.stock, p.unidad)}</button></div>` : `<label class="campo"><span>¿Cuántos tienes?</span><input name="stock" inputmode="decimal" placeholder="0"></label>`}</div></div></div>
+    <label class="campo"><span>Nombre</span><input name="nombre" value="${esc(p.nombre)}" placeholder="Sabritas con sal" autocapitalize="sentences" enterkeyhint="next" maxlength="80"></label></div>
+    <div class="par"><div><label class="campo"><span>Precio de venta</span><span class="pesos"><input name="precio" inputmode="decimal" enterkeyhint="next" value="${pesos(p.precio)}" placeholder="0"></span></label>${chips('precio', preciosUsuales().map(n => [n / 100, $$(n)]))}</div>
+    ${id ? `<div class="campo"><span>Hay</span><button type="button" class="falso" data-a="contar" data-v="${esc(id)}">${cant(p.stock, p.unidad)}</button></div>` : `<div><label class="campo"><span>¿Cuántos tienes?</span><input name="stock" inputmode="decimal" enterkeyhint="done" placeholder="0"></label>${chips('stock', [6, 12, 24, 48].map(n => [n, n]))}</div>`}</div>
     <fieldset class="elige"><legend>Categoría</legend>${todasCats().map(c => `<label style="--t:${tinte(c)}"><input type="radio" name="cat" value="${esc(c)}" ${c === p.cat ? 'checked' : ''}><span>${esc(c)}</span></label>`).join('')}<input name="catnueva" placeholder="Otra…" aria-label="Categoría nueva" maxlength="30"></fieldset>
+    <fieldset class="elige"><legend>¿Quién te lo surte?</legend>${provs.map(v => `<label><input type="radio" name="prov" value="${esc(v.nombre)}" ${v.id === p.prov ? 'checked' : ''}><span>${esc(v.nombre)}</span></label>`).join('')}<input name="provnuevo" placeholder="${provs.length ? 'Otro…' : 'Nombre'}" aria-label="Proveedor nuevo" maxlength="40"></fieldset>
     <details ${id || inicial.codigo ? 'open' : ''}><summary>Más datos (opcional)</summary><div class="rejilla">
       <label class="campo"><span>Avisarme cuando queden</span><input name="min" inputmode="decimal" value="${esc(p.min)}" placeholder="5"></label>
       <label class="campo"><span>Lo que te cuesta</span><input name="costo" inputmode="decimal" value="${pesos(p.costo)}" placeholder="0"></label>
-      <label class="campo"><span>Proveedor</span><input name="prov" list="provs" value="${esc(p.prov ? nomProv(p.prov) : '')}" placeholder="Nombre"></label><datalist id="provs">${[...S.provs.values()].map(v => `<option value="${esc(v.nombre)}">`).join('')}</datalist>
       <label class="campo"><span>Piezas por caja</span><input name="caja" inputmode="numeric" value="${esc(p.caja > 1 ? p.caja : '')}" placeholder="1"></label>
       <label class="campo"><span>Código de barras</span><input name="codigo" value="${esc(p.codigo)}" autocorrect="off" autocapitalize="off"></label>
       <label class="campo"><span>Se vende por</span><select name="unidad"><option value="pza">Pieza</option><option value="kg" ${p.unidad === 'kg' ? 'selected' : ''}>Kilo</option></select></label></div>
@@ -462,6 +467,40 @@ function hojaProducto(id, inicial = {}) {
     id ? `<button class="btn" data-a="quitar-producto" data-v="${esc(id)}">Quitar</button><button class="btn fuerte" form="f-prod" value="cerrar">Guardar cambios</button>` : `<button class="btn" form="f-prod" value="otro">Guardar y agregar otro</button><button class="btn fuerte" form="f-prod" value="cerrar">Guardar producto</button>`);
   if (!id) $('#f-prod [name=nombre]').focus();
   else DB.movsDe(id).then(l => { const m = $('#movs'); if (m && l.length) m.innerHTML = `<h3>Últimos movimientos</h3><ul>${l.slice(0, 12).map(x => `<li><span>${esc(x.tipo[0].toUpperCase() + x.tipo.slice(1))}</span><small>${esc(fDia.format(x.at))}, ${esc(fHora.format(x.at))}</small><strong>${x.delta > 0 ? '+' : ''}${cant(x.delta, p.unidad)}</strong><small>quedaron ${cant(x.queda, p.unidad)}</small></li>`).join('')}</ul>`; }).catch(() => {});
+}
+// Los precios que más se repiten en la tienda, para ponerlos con un toque.
+function preciosUsuales() {
+  const n = new Map(); activos().filter(p => p.unidad !== 'kg').forEach(p => n.set(p.precio, (n.get(p.precio) || 0) + 1));
+  return [...new Set([...[...n].sort((a, b) => b[1] - a[1]).map(x => x[0]), 2000, 1500, 1000, 2500])].slice(0, 4).sort((a, b) => a - b);
+}
+const marcarRapidos = c => document.querySelectorAll(`.rapidas [data-n="${c.name}"]`).forEach(b => b.setAttribute('aria-pressed', c.value !== '' && Number(b.dataset.v) === leerNumero(c.value)));
+// Mientras se escribe el nombre se propone la categoría y, con ella, quién la surte. Lo que se elige a mano no se cambia.
+const PISTAS = [['Maruchan', /maruchan|nissin|ramen|\bsopas?\b|noodles/], ['Dulces', /mazapan|pulparindo|chicle|gomit|caramelo|\blucas\b|pelon|trident|bubulubu|bubaloo|carlos v|payaso|dulce|chamoy|skwinkles|panditas/],
+  ['Helados', /paleta|helado|nieve|sandwich|vasito|magnum|\bbolis?\b|cornetto/], ['Refrescos', /\bcocas?\b|pepsi|sprite|fanta|boing|\bjugos?\b|\bagua\b|refresco|manzanita|sidral|squirt|mirinda|jumex|electrolit|gatorade|powerade|jarrito|penafiel|fresca|\b7 ?up\b/],
+  ['Papitas', /sabritas|\bpap(a|as|itas)\b|dorito|cheeto|ruffles|frito|takis|chips|churrumais|rancherito|crujito|tostito|cacahuate|barcel|palomitas/], ['Dulces', /chocolate/]];
+function adivinarCat(nombre) {
+  const n = plano(nombre).trim(), uno = n.split(/\s+/)[0]; if (n.length < 3) return '';
+  const igual = uno.length > 3 && activos().filter(p => plano(p.nombre).split(/\s+/)[0] === uno);
+  if (igual?.length && igual.every(p => p.cat === igual[0].cat)) return igual[0].cat;
+  return PISTAS.find(([, r]) => r.test(n))?.[0] || '';
+}
+function escribirProducto(t) {
+  const f = t.form, marca = (campo, v) => f.querySelectorAll(`[name=${campo}]`).forEach(r => { r.checked = r.value === v; });
+  if (t.name === 'cat') { f.dataset.cat = '1'; f.catnueva.value = ''; }
+  if (t.name === 'catnueva') { f.dataset.cat = t.value ? '1' : ''; if (t.value) marca('cat', null); }
+  if (t.name === 'prov') { f.dataset.prov = '1'; f.provnuevo.value = ''; }
+  if (t.name === 'provnuevo') { f.dataset.prov = '1'; if (t.value) marca('prov', null); }
+  if (t.name === 'precio' || t.name === 'stock') marcarRapidos(t);
+  if (t.name === 'nombre' && !f.dataset.cat) marca('cat', adivinarCat(t.value));
+  if ((t.name === 'nombre' || t.name === 'cat') && !f.dataset.prov) {
+    const cat = new FormData(f).get('cat'), l = cat ? activos().filter(p => p.cat === cat && S.provs.has(p.prov)) : [];
+    marca('prov', l.length && l.every(p => p.prov === l[0].prov) ? nomProv(l[0].prov) : null);
+  }
+}
+// La tecla de intro del teclado lleva al siguiente campo y al final guarda.
+function enterProducto(t) {
+  const f = t.form;
+  if (t.name === 'nombre') f.precio.focus(); else if (t.name === 'precio' && f.stock) f.stock.focus(); else if (t.name === 'codigo') t.blur(); else $('footer .fuerte', hoja).click();
 }
 const guardarProducto = (f, otro) => unaVez(async () => {
   const id = f.dataset.v, v = id && S.productos.get(id), nombre = f.nombre.value.trim().replace(/\s+/g, ' '), precio = aCentavos(f.precio.value);
@@ -472,8 +511,8 @@ const guardarProducto = (f, otro) => unaVez(async () => {
   if (![stock, min, costo, caja].every(n => Number.isFinite(n) && n >= 0)) return toastEnHoja('Hay un número que no se entiende. Revisa los campos.');
   const repe = activos().find(p => p.id !== id && ((codigo && p.codigo === codigo) || plano(p.nombre) === plano(nombre)));
   if (repe) return toastEnHoja(`Ya tienes «${repe.nombre}» con ${codigo && repe.codigo === codigo ? 'ese código' : 'ese nombre'}.`);
-  const cat = f.catnueva.value.trim() || f.cat.value || 'Otros', cambios = { productos: [], movs: [], proveedores: [], fotos: [], kv: [] };
-  let prov = '', nuevoProv; const np = f.prov.value.trim();
+  const cat = f.catnueva.value.trim() || new FormData(f).get('cat') || 'Otros', cambios = { productos: [], movs: [], proveedores: [], fotos: [], kv: [] };
+  let prov = '', nuevoProv; const np = f.provnuevo.value.trim() || new FormData(f).get('prov') || '';
   if (np) { const e = [...S.provs.values()].find(x => plano(x.nombre) === plano(np)); if (e) prov = e.id; else { nuevoProv = { id: uid(), nombre: np }; prov = nuevoProv.id; cambios.proveedores.push(nuevoProv); } }
   const p = { ...(v || { id: uid(), activo: true, creado: Date.now() }), nombre, cat, precio, costo, stock: redondear(stock), min, prov, caja: Math.max(1, Math.round(caja)), codigo, unidad: f.unidad.value };
   cambios.productos.push(p);
@@ -623,9 +662,17 @@ function hojaAvisos() {
 }
 
 /* ---------- ajustes ---------- */
+function ajusteClave() {
+  const c = Candado.datos;
+  if (!c) return '<section class="ajuste"><div><h3>Contraseña</h3><p>Pide 4 números para entrar a la app. Funciona sin internet.</p></div><button class="btn fuerte" data-a="clave-crear">Crear contraseña</button></section>';
+  return `<section class="ajuste"><div><h3>Contraseña</h3><p>Se pide al abrir la app y después de un rato sin usarla. No aparece con una venta a medias en pantalla.</p>
+    <label class="campo corto"><span>Pedirla después de</span><select id="clave-min">${[[5, '5 minutos'], [15, '15 minutos'], [30, '30 minutos'], [60, '1 hora']].map(([n, t]) => `<option value="${n}" ${n === c.minutos ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    <div class="juntos"><button class="btn" data-a="clave-cambiar">Cambiar</button><button class="btn" data-a="clave-quitar">Quitar</button></div></section>`;
+}
 function vistaAjustes() {
   const n = puedeAvisar() ? Notification.permission : 'no', dias = S.respaldo ? Math.floor((Date.now() - S.respaldo) / DIA) : null;
   $('#vista').innerHTML = `<div class="pagina angosta"><header class="titulo"><h1>Ajustes</h1></header>
+    ${DB.PRUEBA ? '' : ajusteClave()}
     <section class="ajuste"><div><h3>Notificaciones</h3><p>${{ granted: 'Activadas. Te avisan en el momento en que un producto llega a su mínimo, y una vez al día al abrir la app.', denied: 'Están bloqueadas. Actívalas en Ajustes del iPad, Notificaciones, Leoxxito.', default: 'Te avisan en el momento en que un producto se está acabando.', no: 'Funcionan cuando la app está instalada en la pantalla de inicio del iPad.' }[n]}</p></div>${n === 'default' ? '<button class="btn" data-a="notificaciones">Activar</button>' : ''}</section>
     <section class="ajuste"><div><h3>Copia de seguridad</h3><p>${DB.PRUEBA ? 'En la versión de prueba no se guarda nada. En la app instalada podrás guardar una copia en Archivos o iCloud.' : `Tus datos viven solo en este iPad. Guarda una copia en Archivos o iCloud cada semana. ${dias === null ? 'Aún no has guardado ninguna.' : dias === 0 ? 'La última es de hoy.' : `La última es de hace ${plural(dias, 'día', 'días')}.`}`}</p></div>${DB.PRUEBA ? '' : '<div class="juntos"><button class="btn" data-a="respaldar">Guardar copia</button><label class="btn">Restaurar<input type="file" id="restaurar" accept=".json,application/json"></label></div>'}</section>
     ${DB.PRUEBA ? '' : '<section class="ajuste"><div><h3>Uso sin internet</h3><p id="sin-red">Comprobando…</p></div></section>'}
@@ -716,6 +763,8 @@ const A = {
   empezar: async () => { await kv('iniciada', true); S.iniciada = true; S.vista = 'vender'; pintar(); hojaProducto(''); },
   'ver-ejemplo': async () => { await DB.reemplazarTodo(datosEjemplo()); await cargar(); pintar(); insignia(); },
   confirmado: () => unaVez(async () => { const f = trasConfirmar; trasConfirmar = null; if (f) await f(); }),
+  bloquear: () => Candado.bloquear(), 'clave-crear': () => Candado.crear(), 'clave-cambiar': () => Candado.cambiar(), 'clave-quitar': () => Candado.quitar(),
+  'poner-en': (v, b) => { const c = $('#f-prod').elements[b.dataset.n]; c.value = v; marcarRapidos(c); },
   cerrar: cerrarHoja, actualizar: () => { navigator.serviceWorker.getRegistration().then(r => r?.waiting?.postMessage('actualizar')); },
 };
 document.addEventListener('click', e => {
@@ -738,20 +787,22 @@ document.addEventListener('input', e => {
   if (t.id === 'busca-h') { S.buscaH = t.value; pintarHistorial(); }
   if (t.id === 'busca-inv') { S.buscaInv = t.value; pintarInventario(); }
   if (t.id === 'elegir') pintarOpciones();
-  if (t.name === 'catnueva' && t.value) t.form.querySelectorAll('[name=cat]').forEach(r => { r.checked = false; });
-  if (t.name === 'cat') t.form.catnueva.value = '';
+  if (t.form?.id === 'f-prod') escribirProducto(t);
   if (t.dataset.rec) { const i = rec.items[t.dataset.k]; if (t.dataset.rec === 'cant') { i.txt = t.value; i.cant = t.value.trim() ? leerNumero(t.value) : 0; } else { i.txtc = t.value; i.costo = t.value.trim() ? aCentavos(t.value) : 0; } totalRec(); }
 });
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'restaurar' && t.files[0]) { const f = t.files[0]; t.value = ''; restaurar(f); }
+  if (t.id === 'clave-min') { Candado.minutos(Number(t.value)); toast('Ajustes guardados', null, 'bien'); }
   if (t.id === 'filtro-h') { S.filtroH = t.value; pintarHistorial(); }
   if (t.name === 'foto' && t.files[0]) try { fotoNueva = await leerFoto(t.files[0]); $('#foto').querySelectorAll('img,svg,span').forEach(x => x.remove()); $('#foto').insertAdjacentHTML('afterbegin', `<img src="${fotoNueva}" alt="">`); } catch { toastEnHoja('No se pudo leer esa foto. Prueba con otra.'); }
 });
 // Lector de códigos Bluetooth: escribe muy rápido y termina con Enter.
 let lectura = '', ultima = 0;
 document.addEventListener('keydown', e => {
+  if (Candado.tecla(e)) return;
   const t = e.target, campo = t.matches?.('input,textarea,select');
+  if (t.form?.id === 'f-prod' && e.key === 'Enter' && t.type !== 'radio') { e.preventDefault(); return enterProducto(t); }
   if (t.id === 'busca' && e.key === 'Enter') { const p = porCodigo(t.value.trim()) || (listaVender().length === 1 && t.value.trim() ? listaVender()[0] : null); if (p) { S.busca = t.value = ''; agregar(p.id); pintarFichas(); } else if (/^\d{6,14}$/.test(t.value.trim())) A.nuevo(t.value.trim()); return; }
   if (hoja.open && $('#teclado')) {
     const k = e.key === 'Backspace' ? 'borrar' : e.key === ',' ? '.' : e.key;
@@ -766,11 +817,13 @@ document.addEventListener('keydown', e => {
 const porCodigo = c => c && activos().find(p => p.codigo === c);
 
 // Con el teclado abierto la hoja sube para que sus botones no queden tapados.
-window.visualViewport?.addEventListener('resize', () => {
+const medirTeclado = () => {
   const v = window.visualViewport, abierto = window.innerHeight - v.height > 120;
   document.documentElement.classList.toggle('teclado', abierto);
   document.documentElement.style.setProperty('--alto', v.height + 'px');
-});
+  document.documentElement.style.setProperty('--corrido', (abierto ? v.offsetTop : 0) + 'px');
+};
+for (const t of ['resize', 'scroll']) window.visualViewport?.addEventListener(t, medirTeclado);
 
 /* ---------- arranque ---------- */
 let diaVisto = claveDia(Date.now());
@@ -781,6 +834,7 @@ document.addEventListener('visibilitychange', () => {
 });
 (async () => {
   try {
+    Candado.iniciar();
     await DB.abrir(async () => { await cargar(); if (!hoja.open) pintar(); });
     if (DB.PRUEBA) await DB.reemplazarTodo(datosEjemplo());
     await cargar(); pintar();
@@ -789,11 +843,12 @@ document.addEventListener('visibilitychange', () => {
     if ('serviceWorker' in navigator) {
       const habia = !!navigator.serviceWorker.controller; let recargado = false;
       if (!habia) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!faltaInstalar()) toast('Lista para usarse sin internet', null, 'bien'); }, { once: true });
-      navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !recargado) { recargado = true; location.reload(); } });
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !recargado) { recargado = true; Candado.recargar(); } });
       navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'avisos') hojaAvisos(); });
       const r = await navigator.serviceWorker.register('sw.js'), ofrecer = () => r.waiting && faltaInstalar() ? r.waiting.postMessage('actualizar') : r.waiting && navigator.serviceWorker.controller && toast('Hay una versión nueva de la app', ['Actualizar', 'actualizar']);
       ofrecer(); r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', ofrecer));
     }
+    if (S.iniciada && !Candado.datos && !localStorage.getItem('leoxxito-clave-aviso')) { localStorage.setItem('leoxxito-clave-aviso', '1'); toast('Ya puedes ponerle contraseña a la app', ['Crear', 'clave-crear']); }
     avisoDelDia(); if (location.hash === '#avisos') { history.replaceState(null, '', './'); hojaAvisos(); }
     if (S.iniciada && !S.ejemplo && S.ventas.length > 20 && Date.now() - S.respaldo > 7 * DIA) toast('Conviene guardar una copia de tus datos', ['Guardar', 'respaldar']);
   } catch (e) {
