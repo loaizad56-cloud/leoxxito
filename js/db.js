@@ -24,6 +24,11 @@ const DB = (() => {
     if ('BroadcastChannel' in window && !canal) { canal = new BroadcastChannel('leoxxito'); canal.onmessage = () => alCambiar(); }
   }
   // iPadOS puede cerrar la base cuando la app pasa mucho rato en segundo plano: se reabre sola.
+  // Repetir es seguro: guardar dos veces el mismo registro lo deja igual.
+  async function conReintento(fn) {
+    try { return await fn(); }
+    catch (e) { if (e?.name === 'QuotaExceededError') throw e; try { db?.close(); } catch { } db = null; return fn(); }
+  }
   async function tx(tablas, modo) {
     if (!db) await abrir();
     try { return db.transaction(tablas, modo); }
@@ -31,7 +36,8 @@ const DB = (() => {
   }
 
   // cambios: { productos: [obj...], ventas: [...] }
-  async function guardar(cambios) {
+  const guardar = cambios => conReintento(() => guardarYa(cambios));
+  async function guardarYa(cambios) {
     const ts = Object.keys(cambios).filter(t => cambios[t].length);
     if (!ts.length) return;
     if (PRUEBA) { for (const t of ts) for (const o of cambios[t]) mem[t].set(o.id, o); return; }
@@ -42,7 +48,8 @@ const DB = (() => {
     });
     canal?.postMessage(1);
   }
-  async function reemplazarTodo(tablas) {
+  const reemplazarTodo = tablas => conReintento(() => reemplazarYa(tablas));
+  async function reemplazarYa(tablas) {
     if (PRUEBA) { for (const t of TABLAS) { mem[t].clear(); for (const o of tablas[t] || []) mem[t].set(o.id, o); } return; }
     const x = await tx(TABLAS, 'readwrite');
     await new Promise((ok, no) => {
@@ -53,15 +60,15 @@ const DB = (() => {
   }
   async function todo(t) {
     if (PRUEBA) return [...mem[t].values()];
-    return prom((await tx([t], 'readonly')).objectStore(t).getAll());
+    return conReintento(async () => prom((await tx([t], 'readonly')).objectStore(t).getAll()));
   }
   async function ventasDesde(t0) {
     if (PRUEBA) return [...mem.ventas.values()].filter(v => v.at >= t0);
-    return prom((await tx(['ventas'], 'readonly')).objectStore('ventas').index('at').getAll(IDBKeyRange.lowerBound(t0)));
+    return conReintento(async () => prom((await tx(['ventas'], 'readonly')).objectStore('ventas').index('at').getAll(IDBKeyRange.lowerBound(t0))));
   }
   async function movsDe(id) {
     const l = PRUEBA ? [...mem.movs.values()].filter(m => m.prod === id)
-      : await prom((await tx(['movs'], 'readonly')).objectStore('movs').index('prod').getAll(id));
+      : await conReintento(async () => prom((await tx(['movs'], 'readonly')).objectStore('movs').index('prod').getAll(id)));
     return l.sort((a, b) => b.at - a.at);
   }
   return { PRUEBA, abrir, guardar, reemplazarTodo, todo, ventasDesde, movsDe };

@@ -513,10 +513,15 @@ function vistaAjustes() {
   $('#vista').innerHTML = `<div class="pagina angosta"><header class="titulo"><h1>Ajustes</h1></header>
     <section class="ajuste"><div><h3>Notificaciones</h3><p>${{ granted: 'Activadas. Te avisan en el momento en que un producto llega a su mínimo, y una vez al día al abrir la app.', denied: 'Están bloqueadas. Actívalas en Ajustes del iPad, Notificaciones, Leoxxito.', default: 'Te avisan en el momento en que un producto se está acabando.', no: 'Funcionan cuando la app está instalada en la pantalla de inicio del iPad.' }[n]}</p></div>${n === 'default' ? '<button class="btn" data-a="notificaciones">Activar</button>' : ''}</section>
     <section class="ajuste"><div><h3>Copia de seguridad</h3><p>${DB.PRUEBA ? 'En la versión de prueba no se guarda nada. En la app instalada podrás guardar una copia en Archivos o iCloud.' : `Tus datos viven solo en este iPad. Guarda una copia en Archivos o iCloud cada semana. ${dias === null ? 'Aún no has guardado ninguna.' : dias === 0 ? 'La última es de hoy.' : `La última es de hace ${plural(dias, 'día', 'días')}.`}`}</p></div>${DB.PRUEBA ? '' : '<div class="juntos"><button class="btn" data-a="respaldar">Guardar copia</button><label class="btn">Restaurar<input type="file" id="restaurar" accept=".json,application/json"></label></div>'}</section>
+    ${DB.PRUEBA ? '' : '<section class="ajuste"><div><h3>Uso sin internet</h3><p id="sin-red">Comprobando…</p></div></section>'}
     <form id="f-ajustes" class="ajuste"><div><h3>Pedidos y avisos</h3></div><div class="rejilla">
       <label class="campo"><span>Cada pedido debe alcanzar para (días)</span><input name="cubrir" inputmode="numeric" value="${S.aj.cubrir}"></label><label class="campo"><span>Avisarme si alcanza para menos de (días)</span><input name="aviso" inputmode="numeric" value="${S.aj.aviso}"></label>
       <label class="campo"><span>Moneda</span><select name="moneda">${['MXN', 'USD', 'EUR', 'COP', 'GTQ', 'PEN', 'ARS', 'CLP'].map(m => `<option ${m === S.aj.moneda ? 'selected' : ''}>${m}</option>`).join('')}</select></label><label class="campo"><span>Lada del país para WhatsApp</span><input name="lada" inputmode="numeric" value="${esc(S.aj.lada)}"></label></div><button class="btn">Guardar ajustes</button></form>
     <section class="ajuste"><div><h3>Empezar de cero</h3><p>Borra productos, ventas y pedidos de este iPad.</p></div><button class="btn" data-a="borrar-todo">Borrar todo</button></section></div>`;
+}
+async function pintarSinRed() {
+  const lista = await listaSinInternet(), e = $('#sin-red');
+  if (e) e.textContent = lista ? 'Lista. La app completa está guardada en este iPad y abre sin conexión.' : 'Todavía no. Deja la app abierta un momento con internet y vuelve a entrar.';
 }
 async function respaldar() {
   const tablas = {}; for (const t of TABLAS) tablas[t] = await DB.todo(t);
@@ -537,7 +542,14 @@ async function permisoAvisos() {
 }
 
 /* ---------- arranque vacío ---------- */
+// En iPad y iPhone, Safari y la app instalada guardan datos por separado: hay que instalar antes de empezar.
+const instalada = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const faltaInstalar = () => !DB.PRUEBA && !instalada() && !S.aqui && (/iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+async function listaSinInternet() {
+  try { const k = (await caches.keys()).find(x => x.startsWith('leoxxito-')); return !!k && !!navigator.serviceWorker.controller && !!(await (await caches.open(k)).match('./')); } catch { return false; }
+}
 function vistaBienvenida() {
+  if (faltaInstalar()) { $('#vista').innerHTML = `<div class="bienvenida"><div class="marca grande"><i>L</i></div><h1>Instala Leoxxito</h1><ol class="pasos"><li>Toca Compartir en Safari. Si no lo ves, está en el menú de los tres puntos.</li><li>Elige «Agregar a pantalla de inicio».</li><li>Abre Leoxxito desde su icono, con internet la primera vez.</li></ol><p>Tus ventas se guardan dentro de la app instalada, no en Safari.</p><button class="enlace" data-a="usar-aqui">Usar aquí de todos modos</button></div>`; return; }
   $('#vista').innerHTML = `<div class="bienvenida"><div class="marca grande"><i>L</i></div><h1>Leoxxito</h1><p>Agrega un producto con su nombre y su precio, y ya puedes vender.</p><button class="btn fuerte" data-a="empezar">Agregar mi primer producto</button><button class="btn" data-a="ver-ejemplo">Probar con productos de ejemplo</button><label class="enlace">Restaurar una copia<input type="file" id="restaurar" accept=".json,application/json"></label></div>`;
 }
 
@@ -546,7 +558,7 @@ const VISTAS = { vender: vistaVender, ventas: vistaVentas, inventario: vistaInve
 function pintar() {
   document.body.classList.toggle('sin-menu', !S.iniciada);
   if (!S.iniciada) { $('#menu').innerHTML = ''; return vistaBienvenida(); }
-  pintarMenu(); VISTAS[S.vista]();
+  pintarMenu(); VISTAS[S.vista](); if (S.vista === 'ajustes' && !DB.PRUEBA) pintarSinRed();
   if (S.ejemplo) $('#vista').insertAdjacentHTML('afterbegin', `<p class="ejemplo"><span>${DB.PRUEBA ? 'Versión de prueba: los productos y precios son de ejemplo y nada se guarda.' : 'Estos productos y precios son de ejemplo.'}</span>${DB.PRUEBA ? '' : '<button data-a="borrar-todo">Empezar con los míos</button>'}</p>`);
 }
 const vaciarTodo = async () => { await DB.reemplazarTodo({ kv: [{ id: 'iniciada', v: true }, { id: 'ajustes', v: S.aj }] }); await cargar(); S.iniciada = true; S.vista = 'inventario'; S.cat = ''; S.hecha = null; cerrarHoja(); pintar(); insignia(); };
@@ -580,6 +592,7 @@ const A = {
   avisos: hojaAvisos, 'ir-pedir': () => { cerrarHoja(); S.vista = 'pedidos'; S.ped = 'pedir'; pintar(); },
   notificaciones: permisoAvisos, respaldar: () => unaVez(respaldar),
   'borrar-todo': () => confirmar(S.ejemplo ? 'Empezar con mis productos' : '¿Borrar todo?', S.ejemplo ? 'Se borran los productos y ventas de ejemplo, y también cualquier cosa que hayas agregado durante la prueba.' : 'Se borran todos los productos, ventas y pedidos de este iPad. Solo podrás recuperarlos si guardaste una copia.', S.ejemplo ? 'Empezar' : 'Borrar todo', vaciarTodo),
+  'usar-aqui': () => { S.aqui = true; pintar(); },
   empezar: async () => { await kv('iniciada', true); S.iniciada = true; S.vista = 'vender'; pintar(); hojaProducto(''); },
   'ver-ejemplo': async () => { await DB.reemplazarTodo(datosEjemplo()); await cargar(); pintar(); insignia(); },
   confirmado: () => unaVez(async () => { const f = trasConfirmar; trasConfirmar = null; if (f) await f(); }),
@@ -652,6 +665,7 @@ document.addEventListener('visibilitychange', () => {
     insignia(); navigator.storage?.persist?.().catch(() => {});
     if ('serviceWorker' in navigator) {
       const habia = !!navigator.serviceWorker.controller; let recargado = false;
+      if (!habia) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!faltaInstalar()) toast('Lista para usarse sin internet', null, 'bien'); }, { once: true });
       navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !recargado) { recargado = true; location.reload(); } });
       navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'avisos') hojaAvisos(); });
       const r = await navigator.serviceWorker.register('sw.js'), ofrecer = () => r.waiting && navigator.serviceWorker.controller && toast('Hay una versión nueva de la app', ['Actualizar', 'actualizar']);
