@@ -58,6 +58,13 @@ const DB = (() => {
     });
     canal?.postMessage(1);
   }
+  // Borra un proveedor y, en la misma operación, lo desliga de sus productos.
+  const quitar = (t, id, productos) => conReintento(async () => {
+    if (PRUEBA) { mem[t].delete(id); productos.forEach(p => mem.productos.set(p.id, p)); return; }
+    const x = await tx([t, 'productos'], 'readwrite');
+    await new Promise((ok, no) => { x.oncomplete = ok; x.onerror = x.onabort = () => no(x.error || new Error('No se pudo guardar')); x.objectStore(t).delete(id); productos.forEach(p => x.objectStore('productos').put(p)); });
+    canal?.postMessage(1);
+  });
   async function todo(t) {
     if (PRUEBA) return [...mem[t].values()];
     return conReintento(async () => prom((await tx([t], 'readonly')).objectStore(t).getAll()));
@@ -66,10 +73,19 @@ const DB = (() => {
     if (PRUEBA) return [...mem.ventas.values()].filter(v => v.at >= t0);
     return conReintento(async () => prom((await tx(['ventas'], 'readonly')).objectStore('ventas').index('at').getAll(IDBKeyRange.lowerBound(t0))));
   }
+  async function ventasEntre(a, b) {
+    if (PRUEBA) return [...mem.ventas.values()].filter(v => v.at >= a && v.at < b).sort((x, y) => x.at - y.at);
+    return conReintento(async () => prom((await tx(['ventas'], 'readonly')).objectStore('ventas').index('at').getAll(IDBKeyRange.bound(a, b, false, true))));
+  }
+  async function primeraVenta() {
+    if (PRUEBA) return Math.min(Date.now(), ...[...mem.ventas.values()].map(v => v.at));
+    const c = await conReintento(async () => prom((await tx(['ventas'], 'readonly')).objectStore('ventas').index('at').openKeyCursor()));
+    return c ? c.key : Date.now();
+  }
   async function movsDe(id) {
     const l = PRUEBA ? [...mem.movs.values()].filter(m => m.prod === id)
       : await conReintento(async () => prom((await tx(['movs'], 'readonly')).objectStore('movs').index('prod').getAll(id)));
     return l.sort((a, b) => b.at - a.at);
   }
-  return { PRUEBA, abrir, guardar, reemplazarTodo, todo, ventasDesde, movsDe };
+  return { PRUEBA, abrir, guardar, quitar, reemplazarTodo, todo, ventasDesde, ventasEntre, primeraVenta, movsDe };
 })();

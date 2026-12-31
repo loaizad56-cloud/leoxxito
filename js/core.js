@@ -46,19 +46,13 @@ function estadoDe(p, ritmo = 0, diasAviso = 3) {
 }
 
 // Cuánto conviene pedir: cubrir los días elegidos sin bajar del mínimo,
-// descontando lo que hay y lo que ya viene en camino, en cajas completas.
-function sugerir(p, ritmo = 0, cubrir = 7, enCamino = 0) {
+// descontando lo que hay, en cajas completas.
+function sugerir(p, ritmo = 0, cubrir = 7) {
   const meta = p.min + Math.max(ritmo * cubrir, p.min, 1);
-  const falta = meta - Math.max(0, p.stock) - enCamino;
+  const falta = meta - Math.max(0, p.stock);
   if (falta <= 0) return 0;
   const caja = p.caja > 1 ? p.caja : 1;
   return Math.ceil(redondear(falta) / caja) * caja;
-}
-
-function enCaminoDe(pedidos) {
-  const m = new Map();
-  for (const o of pedidos) if (o.estado === 'pendiente') for (const i of o.items) m.set(i.id, (m.get(i.id) || 0) + i.cant);
-  return m;
 }
 
 // Billetes con los que es probable que paguen un total.
@@ -81,9 +75,11 @@ function desglosar(c) {
 }
 
 function resumen(ventas) {
-  const r = { total: 0, num: 0, ganancia: 0, sinCosto: 0, pagos: {}, productos: new Map(), dias: new Map() };
+  const r = { total: 0, num: 0, ganancia: 0, sinCosto: 0, padresNum: 0, padresValor: 0, pagos: {}, productos: new Map(), dias: new Map() };
   for (const v of ventas) {
     if (v.cancelada) continue;
+    // Lo que se llevan los Padres se registra, pero no es dinero vendido.
+    if (v.pago === 'padres') { r.padresNum++; r.padresValor += totalDe(v.items); continue; }
     r.total += v.total; r.num++;
     r.pagos[v.pago] = (r.pagos[v.pago] || 0) + v.total;
     const k = claveDia(v.at); r.dias.set(k, (r.dias.get(k) || 0) + v.total);
@@ -108,4 +104,4 @@ function validarRespaldo(d) {
   return '';
 }
 
-if (typeof module !== 'undefined') module.exports = { DIA, redondear, leerNumero, aCentavos, importe, totalDe, claveDia, inicioDia, calcularRitmos, diasRestantes, estadoDe, sugerir, enCaminoDe, billetes, desglosar, resumen, validarRespaldo, TABLAS };
+if (typeof module !== 'undefined') module.exports = { DIA, redondear, leerNumero, aCentavos, importe, totalDe, claveDia, inicioDia, calcularRitmos, diasRestantes, estadoDe, sugerir, billetes, desglosar, resumen, validarRespaldo, TABLAS };

@@ -1,7 +1,7 @@
 // Productos y ventas de ejemplo para conocer la app antes de cargar los propios.
 function datosEjemplo(ahora = Date.now()) {
-  const provs = [['Sabritas', ''], ['Refrescos', ''], ['Helados', ''], ['Abarrotes y dulces', '']]
-    .map(([nombre, tel], i) => ({ id: 'ej-prov' + i, nombre, tel }));
+  const provs = ['Sabritas', 'Refrescos', 'Helados', 'Abarrotes y dulces']
+    .map((nombre, i) => ({ id: 'ej-prov' + i, nombre }));
   // nombre, categoría, precio, costo, existencias, mínimo, proveedor, caja, ventas por día, unidad
   const L = [
     ['Sabritas con sal', 'Papitas', 20, 15.5, 22, 10, 0, 10, 5], ['Sabritas adobadas', 'Papitas', 20, 15.5, 8, 10, 0, 10, 4],
@@ -33,6 +33,10 @@ function datosEjemplo(ahora = Date.now()) {
       const total = totalDe(items), z = azar();
       ventas.push({ id: `ej-v${d}-${k}`, at: Math.round(abre + (cierra - abre) * (k + azar()) / num), items, total, pago: z < .72 ? 'efectivo' : z < .9 ? 'tarjeta' : 'transferencia', recibido: total, cancelada: false });
     });
+  }
+  for (const [d, h, l] of [[0, 1, [[6, 1], [0, 1]]], [2, 5, [[10, 2]]], [5, 4, [[15, 1], [6, 1]]], [9, 6, [[11, 3]]], [16, 3, [[2, 1], [10, 1]]]]) {
+    const at = d ? inicioDia(ahora, d) + (9 + h) * 3600000 : Math.max(inicioDia(ahora), ahora - 40 * 60000);
+    ventas.push({ id: 'ej-p' + d, at, items: l.map(([i, cant]) => { const p = productos[i]; return { id: p.id, nombre: p.nombre, cant, precio: p.precio, costo: p.costo, unidad: p.unidad }; }), total: 0, recibido: 0, pago: 'padres', cancelada: false });
   }
   return { productos, proveedores: provs, ventas, pedidos: [], movs: [], fotos: [], kv: [{ id: 'ejemplo', v: true }] };
 }
