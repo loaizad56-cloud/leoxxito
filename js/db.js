@@ -1,0 +1,68 @@
+// Base de datos en el propio iPad (IndexedDB). Cada operación se guarda completa o no se guarda.
+// La versión de prueba usa solo la memoria: window.LEOXXITO_PRUEBA = true.
+const DB = (() => {
+  const PRUEBA = !!window.LEOXXITO_PRUEBA;
+  const mem = Object.fromEntries(TABLAS.map(t => [t, new Map()]));
+  let db, canal, alCambiar = () => {};
+
+  const prom = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+
+  async function abrir(cb) {
+    if (cb) alCambiar = cb;
+    if (PRUEBA) return;
+    const r = indexedDB.open('leoxxito', 1);
+    r.onupgradeneeded = () => {
+      for (const t of TABLAS) {
+        const s = r.result.createObjectStore(t, { keyPath: 'id' });
+        if (t === 'ventas') s.createIndex('at', 'at');
+        if (t === 'movs') s.createIndex('prod', 'prod');
+      }
+    };
+    db = await prom(r);
+    db.onversionchange = () => db.close();
+    db.onclose = () => { db = null; };
+    if ('BroadcastChannel' in window && !canal) { canal = new BroadcastChannel('leoxxito'); canal.onmessage = () => alCambiar(); }
+  }
+  // iPadOS puede cerrar la base cuando la app pasa mucho rato en segundo plano: se reabre sola.
+  async function tx(tablas, modo) {
+    if (!db) await abrir();
+    try { return db.transaction(tablas, modo); }
+    catch { await abrir(); return db.transaction(tablas, modo); }
+  }
+
+  // cambios: { productos: [obj...], ventas: [...] }
+  async function guardar(cambios) {
+    const ts = Object.keys(cambios).filter(t => cambios[t].length);
+    if (!ts.length) return;
+    if (PRUEBA) { for (const t of ts) for (const o of cambios[t]) mem[t].set(o.id, o); return; }
+    const x = await tx(ts, 'readwrite');
+    await new Promise((ok, no) => {
+      x.oncomplete = ok; x.onerror = x.onabort = () => no(x.error || new Error('No se pudo guardar'));
+      for (const t of ts) for (const o of cambios[t]) x.objectStore(t).put(o);
+    });
+    canal?.postMessage(1);
+  }
+  async function reemplazarTodo(tablas) {
+    if (PRUEBA) { for (const t of TABLAS) { mem[t].clear(); for (const o of tablas[t] || []) mem[t].set(o.id, o); } return; }
+    const x = await tx(TABLAS, 'readwrite');
+    await new Promise((ok, no) => {
+      x.oncomplete = ok; x.onerror = x.onabort = () => no(x.error || new Error('No se pudo guardar'));
+      for (const t of TABLAS) { const s = x.objectStore(t); s.clear(); for (const o of tablas[t] || []) s.put(o); }
+    });
+    canal?.postMessage(1);
+  }
+  async function todo(t) {
+    if (PRUEBA) return [...mem[t].values()];
+    return prom((await tx([t], 'readonly')).objectStore(t).getAll());
+  }
+  async function ventasDesde(t0) {
+    if (PRUEBA) return [...mem.ventas.values()].filter(v => v.at >= t0);
+    return prom((await tx(['ventas'], 'readonly')).objectStore('ventas').index('at').getAll(IDBKeyRange.lowerBound(t0)));
+  }
+  async function movsDe(id) {
+    const l = PRUEBA ? [...mem.movs.values()].filter(m => m.prod === id)
+      : await prom((await tx(['movs'], 'readonly')).objectStore('movs').index('prod').getAll(id));
+    return l.sort((a, b) => b.at - a.at);
+  }
+  return { PRUEBA, abrir, guardar, reemplazarTodo, todo, ventasDesde, movsDe };
+})();

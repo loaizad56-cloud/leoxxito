@@ -1,0 +1,3 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();for(const s of [180,192,512]){const p=await b.newPage({viewport:{width:s,height:s}});
+const f=require('fs').readFileSync(__dirname+'/../fonts/hanken.woff2').toString('base64');
+await p.setContent(`<style>@font-face{font-family:H;src:url(data:font/woff2;base64,${f});font-weight:100 900}body{margin:0;background:#d1006c;display:grid;place-items:center;height:100vh}i{display:grid;place-items:center;width:58vw;height:58vw;background:#fff;color:#d1006c;border-radius:10vw 10vw 10vw 26vw;font:800 42vw/1 H}</style><i>L</i>`);await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:`${__dirname}/../icons/icono-${s}.png`});}await b.close()})()
