@@ -1,2 +1,2 @@
-{"id":"./","name":"Leoxxito","short_name":"Leoxxito","description":"Ventas, inventario y pedidos de la tienda Leoxxito","lang":"es","start_url":"./","scope":"./","display":"standalone","background_color":"#ffffff","theme_color":"#ffffff",
+{"id":"./","name":"Leoxxito","short_name":"Leoxxito","description":"Ventas, inventario y pedidos de la tienda Leoxxito","lang":"es","start_url":"./","scope":"./","display":"standalone","background_color":"#121016","theme_color":"#121016",
 "icons":[{"src":"icons/leon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/leon-512.png","sizes":"512x512","type":"image/png"},{"src":"icons/leon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

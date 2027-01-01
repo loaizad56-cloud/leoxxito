@@ -1,5 +1,5 @@
 /* Gráficas de Ventas, dibujadas con HTML para que abran al instante y sin internet. */
-const SERIES = ['#f2a600', '#257de0', '#ee7fac', '#b3470f', '#6a4ce2', '#00b894', '#8b8f99'];
+const SERIES = ['#ffc93d', '#6db8ff', '#ff9ccb', '#ff9b66', '#b3a1ff', '#5fe0b0', '#a29bad'];
 const colorCat = c => { const i = todasCats().indexOf(c); return SERIES[i < 0 || i > 5 ? 6 : i]; };
 const horaCorta = h => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
 const fMesC = new Intl.DateTimeFormat('es-MX', { month: 'short' });
@@ -20,18 +20,18 @@ function graficaVentas(rango, ventas, per) {
   return `<div class="leyenda">${hay ? `<span><i class="c-barra"></i>${ya}</span><span><i class="c-raya"></i>${antes}</span>` : ''}</div>
     <div class="plano n${s.length}" role="img" aria-label="Venta ${{ hora: 'por hora', dia: 'por día', mes: 'por mes' }[per.tipo]}. Lo más alto: ${esc(nombre(mejor))}, ${$$(mejor.total)}">
     ${ms.map(m => `<span class="marca-eje" style="bottom:${(m / tope * 100).toFixed(2)}%"><b>${max ? ejePesos(m) : m ? '' : '$0'}</b></span>`).join('')}
-    <div class="columnas">${s.map((x, i) => `<div class="col" data-g="${esc(nombre(x))}|${esc($$(x.total))}|${esc(x.num ? plural(x.num, 'venta', 'ventas') : 'Sin ventas')}${x.antes ? `. ${antes}: ${esc($$(x.antes))}` : ''}">${x.total ? `<i style="height:${(x.total / tope * 100).toFixed(2)}%">${x === mejor ? `<b>${pesos(x.total)}</b>` : ''}</i>` : ''}${x.antes ? `<u style="bottom:${(x.antes / tope * 100).toFixed(2)}%"></u>` : ''}<small>${esc(pie(x, i))}</small></div>`).join('')}</div></div>
+    <div class="columnas">${s.map((x, i) => `<div class="col" data-g="${esc(nombre(x))}|${esc($$(x.total))}|${esc(x.num ? plural(x.num, 'venta', 'ventas') : 'Sin ventas')}${x.antes ? `. ${antes}: ${esc($$(x.antes))}` : ''}">${x.total ? `<i class="${x === mejor ? 'mejor' : ''}" style="height:${(x.total / tope * 100).toFixed(2)}%">${x === mejor ? `<b>${pesos(x.total)}</b>` : ''}</i>` : ''}${x.antes ? `<u style="bottom:${(x.antes / tope * 100).toFixed(2)}%"></u>` : ''}<small>${esc(pie(x, i))}</small></div>`).join('')}</div></div>
     <details class="numeros"><summary>Ver los números</summary><table><tr><th>${{ hora: 'Hora', dia: 'Día', mes: 'Mes' }[per.tipo]}</th><th>Ventas</th><th>Vendido</th>${hay ? `<th>${antes}</th>` : ''}</tr>${s.map(x => `<tr><td>${esc(nombre(x))}</td><td>${x.num}</td><td>${$$(x.total)}</td>${hay ? `<td>${$$(x.antes)}</td>` : ''}</tr>`).join('')}</table></details>`;
 }
-// Una barra repartida y, debajo, la lista con sus cantidades.
+// Una barra por renglón, con su nombre y su cantidad al lado.
 function reparto(l, total) {
-  return `<div class="reparto">${l.filter(x => x.v > 0).map(x => `<i style="flex-grow:${x.v};background:${x.color}" data-g="${esc(x.t)}|${esc($$(x.v))}|${Math.round(x.v / total * 100)}% de la venta"></i>`).join('')}</div>
-    <ul class="partes">${l.map(x => `<li><i style="background:${x.color}"></i><span>${esc(x.t)}</span><small>${total ? Math.round(x.v / total * 100) : 0}%</small><strong>${$$(x.v)}</strong></li>`).join('')}</ul>`;
+  const max = Math.max(...l.map(x => x.v), 1);
+  return `<ul class="partes">${l.map(x => `<li data-g="${esc(x.t)}|${esc($$(x.v))}|${Math.round(x.v / total * 100)}% de la venta"><span>${esc(x.t)}</span><small>${Math.round(x.v / total * 100)}%</small><strong>${$$(x.v)}</strong><i><b style="width:${(x.v / max * 100).toFixed(1)}%;background:${x.color}"></b></i></li>`).join('')}</ul>`;
 }
 const MEDIDAS = { total: 'Dinero', cant: 'Piezas', ganancia: 'Ganancia' };
 function graficaProductos(productos) {
-  const k = S.medida, l = [...productos.values()].filter(x => x[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, 10), max = l[0]?.[k] || 1;
-  return l.length ? `<ol class="ranking">${l.map(x => `<li data-g="${esc(x.nombre)}|${esc($$(x.total))}|${esc(cant(x.cant, x.unidad) + (x.unidad === 'kg' ? '' : ' piezas'))}${x.ganancia > 0 ? `, ganas ${esc($$(x.ganancia))}` : ''}"><span>${esc(x.nombre)}</span><i><b style="width:${(x[k] / max * 100).toFixed(1)}%"></b></i><strong>${k === 'cant' ? cant(x.cant, x.unidad) : $$(Math.round(x[k]))}</strong></li>`).join('')}</ol>` : `<p class="vacio">${k === 'ganancia' ? 'Registra lo que te cuesta cada producto para ver cuánto ganas.' : 'Aquí verás tus productos más vendidos.'}</p>`;
+  const k = S.medida, l = [...productos].map(([id, x]) => ({ ...x, id })).filter(x => x[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, 8), max = l[0]?.[k] || 1;
+  return l.length ? `<ol class="ranking">${l.map(x => `<li data-g="${esc(x.nombre)}|${esc($$(x.total))}|${esc(cant(x.cant, x.unidad) + (x.unidad === 'kg' ? '' : ' piezas'))}${x.ganancia > 0 ? `, ganas ${esc($$(x.ganancia))}` : ''}">${S.fotos.get(x.id) ? `<img src="${esc(S.fotos.get(x.id))}" alt="">` : dibujar({ nombre: x.nombre, cat: S.productos.get(x.id)?.cat || '' })}<span>${esc(x.nombre)}</span><i><b style="width:${(x[k] / max * 100).toFixed(1)}%"></b></i><strong>${k === 'cant' ? cant(x.cant, x.unidad) : $$(Math.round(x[k]))}</strong></li>`).join('')}</ol>` : `<p class="vacio">${k === 'ganancia' ? 'Registra lo que te cuesta cada producto para ver cuánto ganas.' : 'Aquí verás tus productos más vendidos.'}</p>`;
 }
 function graficaHoras() {
   const m = mapaHoras(S.ventas), con = []; m.celdas.forEach((f, d) => f.forEach((v, h) => { if (v > 0) con.push([v, d, h]); }));

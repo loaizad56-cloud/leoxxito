@@ -1,7 +1,7 @@
 // Guarda la app completa en el iPad para que abra sin internet.
 // Al publicar cambios hay que subir el número de VERSION.
-const VERSION = 'leoxxito-5';
-const ARCHIVOS = ['./', 'css/app.css', 'js/logo.js', 'js/core.js', 'js/db.js', 'js/ejemplo.js', 'js/graficas.js', 'js/candado.js', 'js/app.js', 'fonts/hanken.woff2', 'manifest.webmanifest', 'icons/leon-180.png', 'icons/leon-192.png', 'icons/leon-512.png'];
+const VERSION = 'leoxxito-6';
+const ARCHIVOS = ['./', 'css/app.css', 'js/logo.js', 'js/core.js', 'js/db.js', 'js/ejemplo.js', 'js/dibujos.js', 'js/graficas.js', 'js/candado.js', 'js/sincro.js', 'js/app.js', 'fonts/outfit.woff2', 'manifest.webmanifest', 'icons/leon-180.png', 'icons/leon-192.png', 'icons/leon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' }))))

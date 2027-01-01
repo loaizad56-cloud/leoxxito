@@ -6,7 +6,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')
-f=instantiateVariableFont(TTFont(R+'/fonts/hanken.woff2'),{'wght':900}); gs=f.getGlyphSet(); cm=f.getBestCmap()
+f=instantiateVariableFont(TTFont(R+'/pruebas/hanken.woff2'),{'wght':900}); gs=f.getGlyphSet(); cm=f.getBestCmap()
 n=lambda v:f'{v:.1f}'.rstrip('0').rstrip('.')
 def leon():
     # Dibujo en 100x100: melena de pétalos, orejas, cara, ojos, hocico y bigotes.

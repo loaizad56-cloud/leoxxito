@@ -80,7 +80,7 @@ const Candado = (() => {
         const azar = crypto.getRandomValues(new Uint32Array(2)), rec = String(azar[0] % 10 ** RECUPERA).padStart(RECUPERA, '0'), sal = uid();
         const [pin, hrec] = await Promise.all([huella(a, sal), huella(rec, sal)]);
         guardar({ sal, pin, rec: hrec, minutos: leer()?.minutos || 15 });
-        mostrar({ clase: 'codigo', titulo: rec.slice(0, 3) + ' ' + rec.slice(3), sub: 'Apunta este código en un papel y guárdalo fuera del iPad. Te sirve para entrar si olvidas la contraseña. No se vuelve a mostrar.',
+        mostrar({ clase: 'codigo', titulo: rec.slice(0, 3) + ' ' + rec.slice(3), sub: 'Apunta este código en un papel y guárdalo fuera de este dispositivo. Te sirve para entrar si olvidas la contraseña. No se vuelve a mostrar.',
           botones: [['Ya lo apunté', () => { cerrar(); pintar(); toast('Contraseña lista', null, 'bien'); }]] });
       } });
     } });
