@@ -26,6 +26,12 @@ input[type=search]::-webkit-search-decoration{appearance:none}
 #menu .campana{margin-top:auto}
 #menu b{position:absolute;top:5px;right:12px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ff5d8f;color:#2b0011;font-size:13px;line-height:20px;text-align:center;font-weight:600}#menu .punto-sincro{position:absolute;top:10px;right:20px;width:9px;height:9px;border-radius:5px;background:var(--ambar)}
 
+/* versión nueva */
+#menu .nueva{margin-top:auto;color:var(--oro2);font-weight:500;box-shadow:inset 0 0 0 1.5px #ffc93d73;background:linear-gradient(#ffc93d1f,#ffc93d0a);animation:sube .22s ease-out}#menu .nueva~.campana{margin-top:0}#menu .nueva:active{background:#ffc93d38}
+.tira-nueva{display:none;align-items:center;gap:10px;margin:calc(var(--sa) + 10px) 12px 0;padding:6px 6px 6px 14px;min-height:52px;flex:none;border-radius:16px;background:linear-gradient(#ffc93d1f,#ffc93d0a);box-shadow:inset 0 0 0 1.5px #ffc93d73;font-size:15.5px;font-weight:500;animation:sube .22s ease-out}.tira-nueva .ico{color:var(--oro2)}.tira-nueva span{flex:1}.tira-nueva b{padding:9px 15px;border-radius:11px;background:var(--oro);color:var(--sobre);font-weight:600}
+.tira-nueva+.vender,.tira-nueva+.pagina{padding-top:12px}.ejemplo+.tira-nueva{margin-top:6px}
+.girando .ico{animation:girar .9s linear infinite}.girando b{opacity:.55}@keyframes girar{to{transform:rotate(1turn)}}
+
 #vista{overflow-y:auto;-webkit-overflow-scrolling:touch;height:100dvh;display:flex;flex-direction:column}
 #vista>:last-child{flex:1}
 .ejemplo{display:flex;flex-wrap:wrap;gap:0 14px;justify-content:center;align-items:center;padding:calc(var(--sa) + 2px) 16px 2px;color:var(--gris);font-size:14px;flex:none}
@@ -217,6 +223,7 @@ dialog{border-radius:24px}.cuerpo{padding-inline:18px}dialog>header{padding-left
 #toasts{left:50%;bottom:calc(var(--sb) + 146px)}body:has(.ticket.abierto) #toasts{bottom:auto;top:calc(var(--sa) + 72px)}body:has(.ticket.abierto.hecha) #toasts{top:auto;bottom:calc(var(--sb) + 160px)}
 }
 /* iPhone acostado: el menú vuelve a un lado y la cuenta se abre encima */
+@media(max-width:680px),(max-height:480px) and (orientation:landscape){#menu .nueva{display:none}.tira-nueva{display:flex}}
 @media(max-height:480px) and (orientation:landscape){.marca{display:none}#menu{padding-top:6px;gap:0}#menu button{min-height:46px}#menu button span{display:none}.vender{grid-template-columns:minmax(0,1fr) 322px;padding-top:8px}.arriba{display:none}.cats{flex-wrap:nowrap}.cats button{height:40px}.fichas{grid-auto-rows:112px}.ticket{margin-bottom:8px;overflow-y:auto}.ticket>ul{flex:1 0 auto;overflow:visible}.ticket header{padding:8px 10px 2px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .codigo-unir{font-size:54px;font-weight:600;letter-spacing:.04em;text-align:center;margin:6px 0 18px;color:var(--oro)}

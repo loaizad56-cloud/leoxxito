@@ -17,4 +17,4 @@ Pruebas: `node --test pruebas/core.test.js`, `node pruebas/e2e.js`, `node prueba
 Se crea en la app, en Ajustes. No está en este código ni en las copias: solo queda su huella en el dispositivo. Evita que alguien entre a la app, pero no cifra los datos.
 
 ## Sincronizar varios aparatos
-Cada aparato guarda todo y vende sin internet. Si `js/sincro.js` tiene un servidor configurado, al haber conexión se igualan. Todo viaja cifrado de aparato a aparato: el servidor (`servidor/supabase.sql`) no puede leerlo y la llave nunca está en este código.
+Cada aparato guarda todo y vende sin internet. Al haber conexión se igualan. Todo viaja cifrado de aparato a aparato: el servidor (`servidor/supabase.sql`) no puede leerlo y la llave nunca está en este código.

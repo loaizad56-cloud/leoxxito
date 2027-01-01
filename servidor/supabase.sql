@@ -65,7 +65,7 @@ create or replace function public.ofrecer_enlace(p_llave text, p_id text, p_dato
 begin
   if not exists (select 1 from privado.tiendas where id = privado.llave(p_llave)) then raise exception 'sin tienda'; end if;
   if length(p_id) > 100 or length(p_dato) > 1000 then raise exception 'tamaño'; end if;
-  delete from privado.enlaces; -- solo vale el último código
+  delete from privado.enlaces where true; -- solo vale el último código
   insert into privado.enlaces values (p_id, p_dato, now() + interval '10 minutes');
   return true;
 end $$;
@@ -81,5 +81,5 @@ begin
 end $$;
 
 revoke all on all functions in schema privado from public, anon, authenticated;
-revoke all on function public.crear_tienda(text), public.subir(text, jsonb), public.bajar(text, bigint), public.ofrecer_enlace(text, text, text), public.tomar_enlace(text) from public;
+revoke all on function public.crear_tienda(text), public.subir(text, jsonb), public.bajar(text, bigint), public.ofrecer_enlace(text, text, text), public.tomar_enlace(text) from public, authenticated;
 grant execute on function public.crear_tienda(text), public.subir(text, jsonb), public.bajar(text, bigint), public.ofrecer_enlace(text, text, text), public.tomar_enlace(text) to anon;

@@ -1,7 +1,8 @@
 // Iguala el iPad y el iPhone cuando hay internet. Vender nunca espera a esto.
 // Cada aparato anota lo que cambió en una cola y lo manda cifrado; el servidor no puede leerlo.
 // Las existencias no se copian: se suman los movimientos de ambos, y cada uno cuenta una sola vez.
-const SERVIDOR = { url: window.LEOXXITO_SERVIDOR?.url || '', clave: window.LEOXXITO_SERVIDOR?.clave || '' };
+// Esta clave es pública por diseño: solo deja llamar a las funciones de servidor/supabase.sql, que piden la llave secreta de la tienda.
+const SERVIDOR = window.LEOXXITO_SERVIDOR || { url: 'https://kbajugolfqetnidzphdr.supabase.co', clave: 'sb_publishable_n21CeMLb5dIolJh926p-uw_g-7HPSe0' };
 const Sincro = (() => {
   const enc = new TextEncoder(), dec = new TextDecoder();
   let conf = null, llave = '', aes = null, corriendo = null, otra = false, espera, reloj, fallos = 0, alRecibir = async () => {}, alCambiar = () => {};
@@ -94,5 +95,5 @@ const Sincro = (() => {
   }
   async function desunir() { conf = null; clearTimeout(reloj); Object.assign(estado, { activa: false, pendientes: 0, error: '' }); await corriendo; await DB.olvidarConf(); alCambiar(); }
   const olvidar = () => { conf = null; clearTimeout(reloj); Object.assign(estado, { activa: false, pendientes: 0, error: '' }); };
-  return { estado, iniciar, sincronizar, activar, codigo, unir, desunir, olvidar, get disponible() { return !!SERVIDOR.url; } };
+  return { estado, iniciar, sincronizar, activar, codigo, unir, desunir, olvidar, disponible: !window.LEOXXITO_PRUEBA };
 })();

@@ -42,6 +42,7 @@ const TRAZOS = {
   pedidos: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   ventas: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
   ajustes: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  renovar: '<path d="M19.5 12a7.5 7.5 0 0 1-13.2 4.9M4.5 12a7.5 7.5 0 0 1 13.2-4.9"/><path d="M18.2 3.4v4h-4M5.8 20.6v-4h4"/>',
   campana: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
   lupa: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
   padres: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14c2.2.7 3.5 2.6 3.5 5"/>',
@@ -164,7 +165,7 @@ function pintarMenu() {
   const bajos = porAgotarse().length;
   const b = (id, t, n = 0) => `<button data-a="ir" data-v="${id}" ${S.vista === id ? 'aria-current="page"' : ''}>${ico(id)}<span>${t}</span>${n ? `<b aria-label="${n} pendientes">${n}</b>` : ''}</button>`;
   $('#menu').innerHTML = `<div class="marca"><i>${LEON}</i>${LOGO}</div>${b('vender', 'Vender')}${b('ventas', 'Ventas')}${b('inventario', 'Inventario')}${b('pedidos', 'Pedidos')}${b('padres', 'Padres')}
-    <button class="campana" data-a="avisos">${ico('campana')}<span>Avisos</span>${bajos ? `<b class="alerta" aria-label="${bajos} productos por surtir">${bajos}</b>` : ''}</button>${b('ajustes', 'Ajustes')}${Candado.datos ? `<button class="cerrojo" data-a="bloquear">${ico('candado')}<span>Bloquear</span></button>` : ''}`;
+    ${S.nueva ? `<button class="nueva" data-a="actualizar" aria-label="Actualizar la app">${ico('renovar')}<span>Actualizar</span></button>` : ''}<button class="campana" data-a="avisos">${ico('campana')}<span>Avisos</span>${bajos ? `<b class="alerta" aria-label="${bajos} productos por surtir">${bajos}</b>` : ''}</button>${b('ajustes', 'Ajustes')}${Candado.datos ? `<button class="cerrojo" data-a="bloquear">${ico('candado')}<span>Bloquear</span></button>` : ''}`;
 }
 
 /* ---------- vender ---------- */
@@ -656,12 +657,14 @@ function vistaAjustes() {
     ${DB.PRUEBA ? '' : ajusteSincro() + ajusteClave()}
     <section class="ajuste"><div><h3>Notificaciones</h3><p>${{ granted: 'Activadas. Te avisan en el momento en que un producto llega a su mínimo, y una vez al día al abrir la app.', denied: 'Están bloqueadas. Actívalas en Ajustes del dispositivo, Notificaciones, Leoxxito.', default: 'Te avisan en el momento en que un producto se está acabando.', no: 'Funcionan cuando la app está instalada en la pantalla de inicio del iPad.' }[n]}</p></div>${n === 'default' ? '<button class="btn" data-a="notificaciones">Activar</button>' : ''}</section>
     <section class="ajuste"><div><h3>Copia de seguridad</h3><p>${DB.PRUEBA ? 'En la versión de prueba no se guarda nada. En la app instalada podrás guardar una copia en Archivos o iCloud.' : `${Sincro.estado.activa ? '' : 'Tus datos viven solo en este aparato. '} Guarda una copia en Archivos o iCloud cada semana. ${dias === null ? 'Aún no has guardado ninguna.' : dias === 0 ? 'La última es de hoy.' : `La última es de hace ${plural(dias, 'día', 'días')}.`}`}</p></div>${DB.PRUEBA ? '' : '<div class="juntos"><button class="btn" data-a="respaldar">Guardar copia</button><label class="btn">Restaurar<input type="file" id="restaurar" accept=".json,application/json"></label></div>'}</section>
-    ${DB.PRUEBA ? '' : '<section class="ajuste"><div><h3>Uso sin internet</h3><p id="sin-red">Comprobando…</p></div></section>'}
+    ${DB.PRUEBA ? '' : '<section class="ajuste" id="ajuste-version">' + ajusteVersion() + '</section><section class="ajuste"><div><h3>Uso sin internet</h3><p id="sin-red">Comprobando…</p></div></section>'}
     <form id="f-ajustes" class="ajuste"><div><h3>Pedidos y avisos</h3></div><div class="rejilla">
       <label class="campo"><span>Cada pedido debe alcanzar para (días)</span><input name="cubrir" inputmode="numeric" value="${S.aj.cubrir}"></label><label class="campo"><span>Avisarme si alcanza para menos de (días)</span><input name="aviso" inputmode="numeric" value="${S.aj.aviso}"></label>
       <label class="campo"><span>Moneda</span><select name="moneda">${['MXN', 'USD', 'EUR', 'COP', 'GTQ', 'PEN', 'ARS', 'CLP'].map(m => `<option ${m === S.aj.moneda ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div><button class="btn">Guardar ajustes</button></form>
     <section class="ajuste"><div><h3>Empezar de cero</h3><p>Borra productos, ventas y pedidos de este aparato.</p></div><button class="btn" data-a="borrar-todo">Borrar todo</button></section></div>`;
 }
+const ajusteVersion = () => S.nueva ? '<div><h3>Hay una versión nueva</h3><p>Tarda unos segundos y conserva tus productos y ventas.</p></div><button class="btn fuerte" data-a="actualizar">' + ico('renovar') + '<span>Actualizar</span></button>'
+  : '<div><h3>Actualizaciones</h3><p id="version">Cuando haya una versión nueva verás un botón para instalarla.</p></div><button class="btn" data-a="buscar-version">Buscar ahora</button>';
 async function pintarSinRed() {
   const lista = await listaSinInternet(), e = $('#sin-red');
   if (e) e.textContent = lista ? 'Lista. La app completa está guardada en este aparato y abre sin conexión.' : 'Todavía no. Deja la app abierta un momento con internet y vuelve a entrar.';
@@ -698,12 +701,21 @@ function vistaBienvenida() {
 
 /* ---------- pintar ---------- */
 const pintar1 = () => { const y = $('#vista').scrollTop; pintar(); $('#vista').scrollTop = y; };
+// En el iPhone el botón va arriba de la pantalla, y nunca aparece con una venta a medias para no mover lo que se está tocando.
+function tiraNueva() {
+  if (S.nueva && !S.ticket.length && !$('.tira-nueva')) $('#vista').insertAdjacentHTML('afterbegin', `<button class="tira-nueva" data-a="actualizar">${ico('renovar')}<span>Hay una versión nueva</span><b>Actualizar</b></button>`);
+}
+function hayVersionNueva() {
+  if (S.nueva) return; S.nueva = true; if (!S.iniciada) return;
+  pintarMenu(); tiraNueva(); if ($('#ajuste-version')) $('#ajuste-version').innerHTML = ajusteVersion();
+}
 const VISTAS = { vender: vistaVender, ventas: vistaVentas, padres: vistaPadres, inventario: vistaInventario, pedidos: vistaPedidos, ajustes: vistaAjustes };
 function pintar() {
   document.body.classList.toggle('sin-menu', !S.iniciada);
   if (!S.iniciada) { $('#menu').innerHTML = ''; return vistaBienvenida(); }
   pintarMenu(); VISTAS[S.vista](); if (S.vista === 'ajustes' && !DB.PRUEBA) pintarSinRed();
   $('.ejemplo')?.remove();
+  tiraNueva();
   if (S.ejemplo) $('#vista').insertAdjacentHTML('afterbegin', `<p class="ejemplo"><span>${DB.PRUEBA ? 'Versión de prueba: los productos y precios son de ejemplo y nada se guarda.' : 'Estos productos y precios son de ejemplo.'}</span>${DB.PRUEBA ? '' : '<button data-a="borrar-todo">Empezar con los míos</button>'}</p>`);
 }
 const vaciarTodo = async () => { if (!DB.PRUEBA) Sincro.olvidar(); await DB.reemplazarTodo({ kv: [{ id: 'iniciada', v: true }, { id: 'ajustes', v: S.aj }] }); await cargar(); S.iniciada = true; S.vista = 'inventario'; S.cat = ''; S.hecha = null; cerrarHoja(); pintar(); insignia(); };
@@ -746,7 +758,18 @@ const A = {
   confirmado: () => unaVez(async () => { const f = trasConfirmar; trasConfirmar = null; if (f) await f(); }),
   bloquear: () => Candado.bloquear(), 'clave-crear': () => Candado.crear(), 'clave-cambiar': () => Candado.cambiar(), 'clave-quitar': () => Candado.quitar(),
   'poner-en': (v, b) => { const c = $('#f-prod').elements[b.dataset.n]; c.value = v; marcarRapidos(c); },
-  cerrar: cerrarHoja, actualizar: () => { navigator.serviceWorker.getRegistration().then(r => r?.waiting?.postMessage('actualizar')); },
+  cerrar: cerrarHoja,
+  actualizar: async () => {
+    document.querySelectorAll('[data-a=actualizar]').forEach(b => { b.disabled = true; b.classList.add('girando'); const t = $('span', b); if (t) t.textContent = 'Un momento'; });
+    try { sessionStorage.setItem('leoxxito-estrena', '1'); clearTimeout(guardaTicket); await kv('ticket', S.ticket); } catch { }
+    const r = await navigator.serviceWorker.getRegistration(); if (r?.waiting) r.waiting.postMessage('actualizar'); else Candado.recargar();
+  },
+  'buscar-version': async (v, b) => {
+    b.disabled = true; $('#version').textContent = 'Buscando…';
+    let t = 'Hace falta internet para buscar.';
+    try { const r = await navigator.serviceWorker.getRegistration(); await r.update(); t = r.installing || r.waiting ? 'Hay una versión nueva. Se está preparando.' : 'Tienes la versión más reciente.'; } catch { }
+    if ($('#version')) $('#version').textContent = t; b.disabled = false;
+  },
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
@@ -887,8 +910,11 @@ document.addEventListener('visibilitychange', () => {
       if (!habia) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!faltaInstalar()) toast('Lista para usarse sin internet', null, 'bien'); }, { once: true });
       navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !recargado) { recargado = true; Candado.recargar(); } });
       navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'avisos') hojaAvisos(); });
-      const r = await navigator.serviceWorker.register('sw.js'), ofrecer = () => r.waiting && faltaInstalar() ? r.waiting.postMessage('actualizar') : r.waiting && navigator.serviceWorker.controller && toast('Hay una versión nueva de la app', ['Actualizar', 'actualizar']);
+      const r = await navigator.serviceWorker.register('sw.js'), ofrecer = () => { if (!r.waiting || !navigator.serviceWorker.controller) return; if (faltaInstalar() || (!S.iniciada && !hoja.open)) r.waiting.postMessage('actualizar'); else hayVersionNueva(); };
       ofrecer(); r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', ofrecer));
+      // La app puede quedarse abierta días: al volver a ella se busca si hay algo nuevo, como mucho una vez por hora.
+      let buscada = Date.now(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - buscada > 3600000) { buscada = Date.now(); r.update().catch(() => {}); } });
+      if (sessionStorage.getItem('leoxxito-estrena')) { sessionStorage.removeItem('leoxxito-estrena'); toast('Listo, ya tienes la versión nueva', null, 'bien'); }
     }
     if (S.iniciada && !Candado.datos && !localStorage.getItem('leoxxito-clave-aviso')) { localStorage.setItem('leoxxito-clave-aviso', '1'); toast('Ya puedes ponerle contraseña a la app', ['Crear', 'clave-crear']); }
     avisoDelDia(); if (location.hash === '#avisos') { history.replaceState(null, '', './'); hojaAvisos(); }
