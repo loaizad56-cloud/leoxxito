@@ -86,14 +86,62 @@ function resumen(ventas) {
     for (const i of v.items) {
       const imp = importe(i.precio, i.cant);
       if (i.costo > 0) r.ganancia += imp - importe(i.costo, i.cant); else r.sinCosto += imp;
-      const x = r.productos.get(i.id) || { nombre: i.nombre, unidad: i.unidad, cant: 0, total: 0 };
-      x.cant = redondear(x.cant + i.cant); x.total += imp; r.productos.set(i.id, x);
+      const x = r.productos.get(i.id) || { nombre: i.nombre, unidad: i.unidad, cant: 0, total: 0, ganancia: 0 };
+      x.cant = redondear(x.cant + i.cant); x.total += imp; if (i.costo > 0) x.ganancia += imp - importe(i.costo, i.cant); r.productos.set(i.id, x);
     }
   }
   return r;
 }
 
 const TABLAS = ['productos', 'proveedores', 'ventas', 'pedidos', 'movs', 'fotos', 'kv'];
+
+/* ---------- datos para las gráficas ---------- */
+const HORA = 3600000;
+// Parte un periodo en horas, días o meses y dice con qué periodo anterior se compara.
+function periodo(rango, ahora = Date.now()) {
+  const d = new Date(ahora), hoy = inicioDia(ahora);
+  if (rango === 'hoy' || rango === 'ayer') {
+    const k = rango === 'hoy' ? 0 : 1, desde = inicioDia(ahora, k), antes = inicioDia(ahora, k + 1), hora = (t, h) => { const x = new Date(t); x.setHours(h); return x.getTime(); };
+    return { tipo: 'hora', desde, hasta: inicioDia(ahora, k - 1), antes, antesHasta: k ? desde : antes + (ahora - hoy), cubos: Array.from({ length: 24 }, (_, h) => ({ h, a: hora(desde, h), b: hora(desde, h + 1), pa: hora(antes, h), pb: hora(antes, h + 1) })) };
+  }
+  if (rango === 'ano') {
+    const mes = k => new Date(d.getFullYear(), d.getMonth() + k, 1).getTime();
+    return { tipo: 'mes', desde: mes(-11), hasta: mes(1), antes: 0, antesHasta: 0, cubos: Array.from({ length: 12 }, (_, i) => ({ a: mes(i - 11), b: mes(i - 10) })) };
+  }
+  const n = rango === 'semana' ? 7 : 30, dia = k => inicioDia(ahora, k);
+  return { tipo: 'dia', desde: dia(n - 1), hasta: dia(-1), antes: dia(2 * n - 1), antesHasta: dia(n) + (ahora - hoy), cubos: Array.from({ length: n }, (_, i) => ({ a: dia(n - 1 - i), b: dia(n - 2 - i), pa: dia(2 * n - 1 - i), pb: dia(2 * n - 2 - i) })) };
+}
+const entre = (ventas, a, b) => ventas.filter(v => v.at >= a && v.at < b);
+// Suma de dinero vendido en cada parte del periodo y en la misma parte del periodo anterior.
+function serie(ventas, cubos) {
+  const r = cubos.map(c => ({ ...c, total: 0, antes: 0, num: 0 }));
+  for (const v of ventas) {
+    if (v.cancelada || v.pago === 'padres') continue;
+    for (const c of r) { if (v.at >= c.a && v.at < c.b) { c.total += v.total; c.num++; break; } if (c.pa !== undefined && v.at >= c.pa && v.at < c.pb) { c.antes += v.total; break; } }
+  }
+  return r;
+}
+function porCategoria(productos, catDe) {
+  const m = new Map(); for (const [id, x] of productos) { const c = catDe(id); m.set(c, (m.get(c) || 0) + x.total); }
+  return m;
+}
+// Venta promedio por día de la semana y hora en las últimas 4 semanas (lunes = 0).
+function mapaHoras(ventas, ahora = Date.now()) {
+  const desde = inicioDia(ahora, 28), hasta = inicioDia(ahora), suma = Array.from({ length: 7 }, () => Array(24).fill(0)), dias = new Set(); let primera = hasta;
+  for (const v of ventas) {
+    if (v.cancelada || v.pago === 'padres' || v.at < desde || v.at >= hasta) continue;
+    const d = new Date(v.at); suma[(d.getDay() + 6) % 7][d.getHours()] += v.total; dias.add(claveDia(v.at)); if (v.at < primera) primera = v.at;
+  }
+  const veces = Array(7).fill(0); for (let k = 28; k >= 1; k--) { const t = inicioDia(ahora, k); if (t >= inicioDia(primera)) veces[(new Date(t).getDay() + 6) % 7]++; }
+  return { dias: dias.size, celdas: suma.map((f, i) => f.map(x => veces[i] ? x / veces[i] : 0)) };
+}
+// Marcas redondas para el eje: 0, 200, 400...
+function marcas(max, n = 4) {
+  if (!(max > 0)) return [0, 1];
+  const b = max / n, p = 10 ** Math.floor(Math.log10(b)), paso = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= b - 1e-9);
+  return Array.from({ length: Math.ceil(max / paso - 1e-9) + 1 }, (_, i) => i * paso);
+}
+
 function validarRespaldo(d) {
   if (!d || d.app !== 'leoxxito' || !d.tablas) return 'Ese archivo no es un respaldo de Leoxxito.';
   for (const t of TABLAS) if (!Array.isArray(d.tablas[t]) || d.tablas[t].some(x => !x || typeof x.id !== 'string')) return 'El respaldo está incompleto o dañado.';
@@ -104,4 +152,4 @@ function validarRespaldo(d) {
   return '';
 }
 
-if (typeof module !== 'undefined') module.exports = { DIA, redondear, leerNumero, aCentavos, importe, totalDe, claveDia, inicioDia, calcularRitmos, diasRestantes, estadoDe, sugerir, billetes, desglosar, resumen, validarRespaldo, TABLAS };
+if (typeof module !== 'undefined') module.exports = { DIA, redondear, leerNumero, aCentavos, importe, totalDe, claveDia, inicioDia, calcularRitmos, diasRestantes, estadoDe, sugerir, billetes, desglosar, resumen, periodo, entre, serie, porCategoria, mapaHoras, marcas, validarRespaldo, TABLAS };

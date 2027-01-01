@@ -16,7 +16,7 @@ const nombrePago = v => v.pago === 'padres' ? 'Padres' : PAGOS[v.pago] || 'Efect
 const S = {
   productos: new Map(), provs: new Map(), ventas: [], pedidos: [], fotos: new Map(),
   aj: { ...AJUSTES }, ticket: [], borrador: {}, cats: [], ejemplo: false, respaldo: 0, visto: '',
-  vista: 'vender', cat: '', busca: '', inv: 'todos', buscaInv: '', prov: null, rango: 'hoy', vt: 'resumen', modo: 'venta', mes: 0, dia: '', buscaH: '', filtroH: '', hist: [], ritmos: new Map(),
+  vista: 'vender', cat: '', busca: '', inv: 'todos', buscaInv: '', prov: null, rango: 'hoy', medida: 'total', anual: null, vt: 'resumen', modo: 'venta', mes: 0, dia: '', buscaH: '', filtroH: '', hist: [], ritmos: new Map(),
 };
 
 /* ---------- formato ---------- */
@@ -45,20 +45,12 @@ const TRAZOS = {
   lupa: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
   padres: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14c2.2.7 3.5 2.6 3.5 5"/>',
   candado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  sube: '<path d="M12 19V5M6 11l6-6 6 6"/>', baja: '<path d="M12 5v14M6 13l6 6 6-6"/>', listo: '<path d="m5 12.5 5 5 9-11"/>',
   atras: '<path d="m14.5 6-6 6 6 6"/>', sigue: '<path d="m9.5 6 6 6-6 6"/>',
   mas: '<path d="M12 5v14M5 12h14"/>', menos: '<path d="M5 12h14"/>', cerrar: '<path d="m6 6 12 12M18 6 6 18"/>',
   camara: '<path d="M4 8h4l1.5-2.5h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.2"/>',
   borrar: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
 };
-// Dibujos de las categorías de la tienda; las nuevas llevan su inicial.
-const DIBUJOS = {
-  Papitas: '<path d="M6 4h12l-1 3 1 13H6L7 7zM7 7h10"/><path d="M9 13.5c2-2.2 4 2.2 6 0"/>',
-  Refrescos: '<path d="M10 3h4v3l2 4v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10l2-4zM8 12.5h8M8 16.5h8"/>',
-  Helados: '<path d="M7 15V8a5 5 0 0 1 10 0v7zM12 15v6M10.2 8v3.5"/>',
-  Maruchan: '<path d="M5 10h14l-1.8 10H6.8zM6 14h12"/><path d="M9.5 7c-1-1.3 1-2 0-3.5M14.5 7c-1-1.3 1-2 0-3.5"/>',
-  Dulces: '<circle cx="12" cy="12" r="4"/><path d="M8.4 10.2 4 7.5v9l4.4-2.7M15.6 10.2 20 7.5v9l-4.4-2.7"/>',
-};
-const dibujo = c => DIBUJOS[c] ? `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${DIBUJOS[c]}</svg>` : esc((c || '?')[0].toUpperCase());
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${TRAZOS[n]}</svg>`;
 
 /* ---------- consultas ---------- */
@@ -183,10 +175,10 @@ function listaVender() {
 }
 const enTicket = id => S.ticket.find(i => i.id === id)?.cant || 0;
 function ficha(p) {
-  const n = enTicket(p.id), queda = redondear(p.stock - n), e = estado(p), f = S.fotos.get(p.id);
-  return `<button class="ficha ${e}" style="--t:${tinte(p.cat)}" data-a="agregar" data-v="${esc(p.id)}">
-    <span class="alto"><span class="sello">${n ? `<b>${cant(n, p.unidad)}</b>` : f ? `<img src="${esc(f)}" alt="" loading="lazy">` : dibujo(p.cat)}</span><span class="quedan">${queda <= 0 ? 'Agotado' : e === 'bajo' ? '<i>Quedan </i>' + cant(queda, p.unidad) : cant(queda, p.unidad)}</span></span>
-    <span class="nombre">${esc(p.nombre)}</span><strong>${$$(p.precio)}${p.unidad === 'kg' ? '<small>/kg</small>' : ''}</strong></button>`;
+  const n = enTicket(p.id), queda = redondear(p.stock - n), e = queda <= 0 ? 'agotado' : estado(p), f = S.fotos.get(p.id);
+  return `<button class="ficha ${e} ${n ? 'puesta' : ''}" style="--c:${colorCat(p.cat)}" data-a="agregar" data-v="${esc(p.id)}">
+    <span class="nombre">${esc(p.nombre)}</span>${f ? `<img src="${esc(f)}" alt="" loading="lazy">` : ''}
+    <span class="pie"><strong>${$$(p.precio)}${p.unidad === 'kg' ? '<small>/kg</small>' : ''}</strong><span class="quedan">${queda <= 0 ? 'Agotado' : e === 'bajo' ? '<i>Quedan </i>' + cant(queda, p.unidad) : cant(queda, p.unidad)}</span></span>${n ? `<b class="llevas">${cant(n, p.unidad)}</b>` : ''}</button>`;
 }
 function pintarFichas() {
   const l = listaVender(), g = $('#fichas'); if (!g) return;
@@ -207,38 +199,34 @@ function pintarTicket() {
   const y = $('ul', t)?.scrollTop || 0;
   const pad = S.modo === 'padres';
   t.classList.toggle('padres', pad);
+  const piezas = redondear(S.ticket.reduce((k, i) => k + (i.unidad === 'kg' ? 1 : i.cant), 0)), bs = n ? billetes(total) : [5000, 10000, 20000, 50000], ult = !n && S.ventas.findLast(v => !v.cancelada && v.at >= inicioDia());
   t.innerHTML = `<header><div class="segmento" role="group" aria-label="Tipo de registro"><button data-a="modo" data-v="venta" aria-pressed="${!pad}">Venta</button><button data-a="modo" data-v="padres" aria-pressed="${pad}">Padres</button></div>${n ? '<button class="enlace" data-a="vaciar">Vaciar</button>' : ''}<button class="redondo solo-chico" data-a="ver-ticket" aria-label="Cerrar venta actual">${ico('cerrar')}</button></header>
     <ul>${S.ticket.map(i => {
     const p = S.productos.get(i.id), falta = i.cant > p.stock;
-    return `<li><span class="nom">${esc(i.nombre)}</span><strong>${$$(importe(i.precio, i.cant))}</strong>
-      <small>${$$(i.precio)}${i.unidad === 'kg' ? ' por kg' : ' c/u'}${falta ? `<em>${p.stock > 0 ? 'Solo hay ' + cant(p.stock, p.unidad) : 'Sin existencias'}</em>` : ''}</small>
-      <div class="paso"><button data-a="menos" data-v="${esc(i.id)}" aria-label="Quitar uno de ${esc(i.nombre)}">${ico('menos')}</button><button class="num" data-a="cantidad" data-v="${esc(i.id)}" aria-label="Cambiar cantidad de ${esc(i.nombre)}">${cant(i.cant, i.unidad)}</button><button data-a="mas" data-v="${esc(i.id)}" aria-label="Agregar uno de ${esc(i.nombre)}">${ico('mas')}</button></div></li>`;
-  }).join('') || `<li class="vacio">${pad ? 'Toca lo que se llevan los Padres. Se descuenta del inventario y no se cobra.' : 'Toca un producto para empezar la venta.'}</li>`}</ul>
-    <div class="suma ${n ? '' : 'cero'}"><span>${pad ? 'No se cobra' : 'Total'}</span><strong>${$$(total)}</strong></div>
-    ${n && pad ? `<button class="btn tinta ancho alto-btn" data-a="para">Registrar para Padres</button>` : n ? `<p class="pregunta">¿Con cuánto paga?</p><div class="pagos"><button data-a="paga" data-v="${total}"><strong>Exacto</strong><small>Sin cambio</small></button>${billetes(total).map(c => `<button class="billete${colorBillete(c)}" data-a="paga" data-v="${c}"><strong>${$$(c)}</strong><small>Cambio ${$$(c - total)}</small></button>`).join('')}<button data-a="cobrar"><strong>Otra</strong><small>Teclado</small></button></div>
-    <div class="pagos dos-col"><button data-a="paga-con" data-v="tarjeta">Tarjeta</button><button data-a="paga-con" data-v="transferencia">Transferencia</button></div>` : ''}`;
+    return `<li><div class="nom">${esc(i.nombre)}<small>${falta ? `<em>${p.stock > 0 ? 'Solo hay ' + cant(p.stock, p.unidad) : 'Sin existencias'}</em>` : `${$$(i.precio)}${i.unidad === 'kg' ? ' por kg' : ' c/u'}`}</small></div>
+      <div class="paso"><button data-a="menos" data-v="${esc(i.id)}" aria-label="Quitar uno de ${esc(i.nombre)}">${ico('menos')}</button><button class="num" data-a="cantidad" data-v="${esc(i.id)}" aria-label="Cambiar cantidad de ${esc(i.nombre)}">${cant(i.cant, i.unidad)}</button><button data-a="mas" data-v="${esc(i.id)}" aria-label="Agregar uno de ${esc(i.nombre)}">${ico('mas')}</button></div><strong>${$$(importe(i.precio, i.cant))}</strong></li>`;
+  }).join('') || `<li class="vacio"><p>${pad ? 'Toca lo que se llevan los Padres. Se descuenta del inventario y no se cobra.' : 'Toca un producto para empezar la venta.'}</p>${ult ? `<button class="ultima" data-a="ver-venta" data-v="${esc(ult.id)}"><span>Última venta, ${esc(fHora.format(ult.at))}</span><strong>${ult.pago === 'padres' ? 'Padres' : $$(ult.total)}</strong></button>` : ''}</li>`}</ul>
+    <div class="suma ${n ? '' : 'cero'}"><span>${pad ? 'No se cobra' : 'Total'}${n ? `<small>${plural(piezas, 'producto', 'productos')}</small>` : ''}</span><strong>${$$(total)}</strong></div>
+    ${pad ? `<button class="btn fuerte ancho alto-btn" data-a="para" ${n ? '' : 'disabled'}>Registrar para Padres</button>` : `<div class="cobro"><p class="pregunta">¿Con cuánto paga?</p><div class="pagos"><button class="exacto" data-a="paga" data-v="${total}" ${n ? '' : 'disabled'}><strong>Exacto</strong><small>Sin cambio</small></button>${bs.map(c => `<button class="billete${colorBillete(c)}" data-a="paga" data-v="${c}" ${n ? '' : 'disabled'}><strong>${$$(c)}</strong><small>${n ? `Cambio ${$$(c - total)}` : 'Billete'}</small></button>`).join('')}${'<span></span>'.repeat(4 - bs.length)}<button data-a="cobrar" ${n ? '' : 'disabled'}><strong>Otra</strong><small>Teclado</small></button></div>
+    <div class="pagos dos-col"><button data-a="paga-con" data-v="tarjeta" ${n ? '' : 'disabled'}>Tarjeta</button><button data-a="paga-con" data-v="transferencia" ${n ? '' : 'disabled'}>Transferencia</button></div></div>`}`;
   $('ul', t).scrollTop = y;
 }
 // Al cobrar, el cambio se queda en grande hasta que empieza la siguiente venta.
 function pintarHecha(t) {
-  const v = S.hecha;
-  if (v.pago === 'padres') {
-    t.innerHTML = `<div class="resultado" role="status"><span>Registrado</span><strong style="--n:7">Padres</strong><p>${plural(redondear(v.items.reduce((k, i) => k + (i.unidad === 'kg' ? 1 : i.cant), 0)), 'producto', 'productos')} con valor de ${$$(totalDe(v.items))}. No se cobró y ya se descontó del inventario.</p></div><button class="btn" data-a="deshacer-venta" data-v="${esc(v.id)}">Corregir este registro</button><button class="btn blanco" data-a="nueva-venta">Nueva venta</button>`;
-    return;
-  }
-  const c = v.recibido - v.total, d = c && S.aj.moneda === 'MXN' ? desglosar(c) : [];
-  t.innerHTML = `<div class="resultado" role="status"><span>${c ? 'Da de cambio' : v.pago === 'efectivo' ? 'Pago exacto' : 'Cobrado con ' + PAGOS[v.pago].toLowerCase()}</span><strong style="--n:${$$(c || v.total).length}">${$$(c || v.total)}</strong>
-    ${c ? `<p>Total ${$$(v.total)}, pagó con ${$$(v.recibido)}</p>` : `<p>${v.pago === 'efectivo' ? 'No hay que dar cambio' : 'Venta registrada'}</p>`}
-    ${d.length ? `<ul aria-label="Cómo dar el cambio">${d.map(([x, k]) => `<li class="${x >= 2000 ? 'billete' + colorBillete(x) : 'moneda'}"><b>${$$(x)}</b>${k > 1 ? `<span>× ${k}</span>` : ''}</li>`).join('')}</ul>` : ''}</div>
-    <button class="btn" data-a="deshacer-venta" data-v="${esc(v.id)}">Corregir esta venta</button><button class="btn blanco" data-a="nueva-venta">Nueva venta</button>`;
+  const v = S.hecha, pad = v.pago === 'padres', c = v.recibido - v.total, d = c && S.aj.moneda === 'MXN' ? desglosar(c) : [];
+  const cinta = `<p class="sello-ok">${ico('listo')}${pad ? 'Registrado' : 'Venta cobrada'}</p>`, pie = `<button class="btn" data-a="deshacer-venta" data-v="${esc(v.id)}">Corregir ${pad ? 'este registro' : 'esta venta'}</button><button class="btn fuerte" data-a="nueva-venta">Nueva venta</button>`;
+  if (pad) { t.innerHTML = `<div class="resultado" role="status">${cinta}<div class="dar"><span>Para</span><strong style="--n:7">Padres</strong></div><p>${plural(redondear(v.items.reduce((k, i) => k + (i.unidad === 'kg' ? 1 : i.cant), 0)), 'producto', 'productos')} con valor de ${$$(totalDe(v.items))}. No se cobró y ya se descontó del inventario.</p></div>${pie}`; return; }
+  t.innerHTML = `<div class="resultado" role="status">${cinta}<div class="dar"><span>${c ? 'Da de cambio' : v.pago === 'efectivo' ? 'Pago exacto' : 'Con ' + PAGOS[v.pago].toLowerCase()}</span><strong style="--n:${$$(c || v.total).length}">${$$(c || v.total)}</strong>
+    ${d.length ? `<ul aria-label="Cómo dar el cambio">${d.map(([x, k]) => `<li class="${x >= 2000 ? 'billete' + colorBillete(x) : 'moneda'}">${k > 1 ? `<span>${k} de</span>` : ''}<b>${$$(x)}</b></li>`).join('')}</ul>` : ''}</div>
+    ${c ? `<dl><div><dt>Total</dt><dd>${$$(v.total)}</dd></div><div><dt>Pagó con</dt><dd>${$$(v.recibido)}</dd></div></dl>` : `<p>${v.pago === 'efectivo' ? 'No hay que dar cambio.' : 'Venta registrada.'}</p>`}</div>${pie}`;
 }
 function vistaVender() {
   const h = resumen(ventasHoy()), cats = catsUsadas();
   if (S.cat && !cats.includes(S.cat)) S.cat = '';
   $('#vista').innerHTML = `<div class="vender"><section class="catalogo">
     <div class="arriba"><label class="busca">${ico('lupa')}<input id="busca" type="search" placeholder="Buscar o escanear" value="${esc(S.busca)}" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Buscar producto"></label>
-    <button class="hoy" data-a="ir" data-v="ventas"><span>Hoy has vendido</span><strong>${$$(h.total)}</strong></button></div>
-    <div class="cats" role="group" aria-label="Categorías">${['', ...cats].map(c => `<button data-a="cat" data-v="${esc(c)}" aria-pressed="${S.cat === c}" ${c ? `style="--t:${tinte(c)}"` : ''}>${esc(c || 'Todo')}</button>`).join('')}</div>
+    <button class="hoy" data-a="ir" data-v="ventas">${ico('ventas')}<span>Hoy has vendido<strong>${$$(h.total)}</strong></span></button></div>
+    <div class="cats" role="group" aria-label="Categorías">${['', ...cats].map(c => `<button data-a="cat" data-v="${esc(c)}" aria-pressed="${S.cat === c}" ${c ? `style="--c:${colorCat(c)}"` : ''}>${c ? '<i></i>' : ''}${esc(c || 'Todo')}</button>`).join('')}</div>
     <div class="fichas" id="fichas"></div></section>
     <aside class="ticket" id="ticket" aria-label="Venta actual"></aside><button id="barra" class="barra" data-a="ver-ticket" hidden></button></div>`;
   pintarFichas(); pintarTicket();
@@ -297,7 +285,7 @@ const registrarVenta = (pago, recibido) => unaVez(async () => {
   const c = mover(items.map(i => ({ id: i.id, d: -i.cant })), pad ? 'padres' : 'venta', v.id);
   clearTimeout(guardaTicket);
   await DB.guardar({ ventas: [v], productos: c.productos, movs: c.movs, kv: [{ id: 'ticket', v: [] }] });
-  aplicar(c.productos); S.ventas.push(v); S.ticket = []; S.modo = 'venta'; S.busca = ''; S.hecha = v; S.hechaEn = performance.now(); recalcular();
+  aplicar(c.productos); S.ventas.push(v); S.anual = null; S.ticket = []; S.modo = 'venta'; S.busca = ''; S.hecha = v; S.hechaEn = performance.now(); recalcular();
   const abierto = $('#ticket')?.classList.contains('abierto'), y = $('#fichas')?.scrollTop || 0;
   cerrarHoja(); pintar(); if (abierto) $('#ticket')?.classList.add('abierto'); if ($('#fichas')) $('#fichas').scrollTop = y;
   avisarCambios(antes);
@@ -309,51 +297,40 @@ const cancelarVenta = (id, corregir) => unaVez(async () => {
   const v = buscarVenta(id); if (!v || v.cancelada) return;
   const n = { ...v, cancelada: true }, c = mover(v.items.map(i => ({ id: i.id, d: i.cant })), 'cancelación', id);
   await DB.guardar({ ventas: [n], productos: c.productos, movs: c.movs });
-  aplicar(c.productos); S.ventas = S.ventas.map(y => y.id === id ? n : y); S.hist = S.hist.map(y => y.id === id ? n : y); recalcular(); insignia(); if (S.hecha?.id === id) S.hecha = null;
+  aplicar(c.productos); S.ventas = S.ventas.map(y => y.id === id ? n : y); S.anual = null; S.hist = S.hist.map(y => y.id === id ? n : y); recalcular(); insignia(); if (S.hecha?.id === id) S.hecha = null;
   if (corregir && !S.ticket.length) { S.modo = v.pago === 'padres' ? 'padres' : 'venta'; S.ticket = v.items.filter(i => S.productos.get(i.id)?.activo).map(i => ({ ...i })); kv('ticket', S.ticket); }
   const abierto = $('#ticket')?.classList.contains('abierto'); cerrarHoja(); pintar(); if (corregir && abierto) $('#ticket')?.classList.add('abierto');
   toast(corregir ? 'Se anuló. Corrige y vuelve a registrar.' : v.pago === 'padres' ? 'Registro anulado. Los productos volvieron al inventario.' : 'Venta cancelada. Los productos volvieron al inventario.');
 });
 
 /* ---------- ventas ---------- */
-const RANGOS = { hoy: 'Hoy', ayer: 'Ayer', semana: '7 días', mes: '30 días' };
-function ventasDe(r) {
-  const h = inicioDia();
-  if (r === 'hoy') return S.ventas.filter(v => v.at >= h);
-  if (r === 'ayer') { const a = inicioDia(Date.now(), 1); return S.ventas.filter(v => v.at >= a && v.at < h); }
-  const d = inicioDia(Date.now(), r === 'semana' ? 6 : 29); return S.ventas.filter(v => v.at >= d);
-}
+const RANGOS = { hoy: 'Hoy', ayer: 'Ayer', semana: '7 días', mes: '30 días', ano: '12 meses' };
 const fSem = new Intl.DateTimeFormat('es-MX', { weekday: 'short' }), fMes = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric' }), fLargo = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
 const mayus = t => t[0].toUpperCase() + t.slice(1);
-// Barras del periodo: por hora si es un día, por fecha si son varios.
-function barras(l) {
-  let ds;
-  if (S.rango === 'hoy' || S.rango === 'ayer') {
-    const h = new Map(); for (const v of l) if (!v.cancelada) { const k = new Date(v.at).getHours(); h.set(k, (h.get(k) || 0) + v.total); }
-    const a = Math.min(8, ...h.keys()), b = Math.max(20, ...h.keys());
-    ds = Array.from({ length: b - a + 1 }, (_, k) => [(a + k) % 3 === 0 ? `${a + k}h` : '', h.get(a + k) || 0, `${a + k}:00`]);
-  } else {
-    const n = S.rango === 'semana' ? 7 : 30, r = resumen(l).dias;
-    ds = Array.from({ length: n }, (_, k) => { const t = inicioDia(Date.now(), n - 1 - k); return [n === 7 ? fSem.format(t) : k % 5 === 4 ? new Date(t).getDate() : '', r.get(claveDia(t)) || 0, fDia.format(t)]; });
-  }
-  const m = Math.max(...ds.map(d => d[1]), 1);
-  return `<div class="barras n${ds.length}" role="img" aria-label="Venta ${ds.length > 7 && ds.length < 30 ? 'por hora' : 'por día'}">${ds.map(([t, v, x]) => `<div title="${esc(x)}: ${$$(v)}">${ds.length === 7 ? `<span>${fCorto.format(v / 100)}</span>` : ''}<i class="${v ? '' : 'nada'}" style="height:calc((100% - ${ds.length === 7 ? 46 : 24}px) * ${(v / m).toFixed(3)})"></i><small>${esc(t)}</small></div>`).join('')}</div>`;
-}
 const renglonVenta = (v, conDia) => `<li><button data-a="ver-venta" data-v="${esc(v.id)}" class="${v.cancelada ? 'cancelada' : ''}"><time>${conDia ? esc(diaCorto(v.at)) + '<br>' : ''}${esc(fHora.format(v.at))}</time><span>${esc(v.items.map(i => (i.cant !== 1 ? cant(i.cant, i.unidad) + ' ' : '') + i.nombre).join(', '))}<small>${esc(nombrePago(v))}</small></span><strong>${v.cancelada ? 'Cancelada' : v.pago === 'padres' ? '<em class="sin-cobro">Sin cobro</em>' : $$(v.total)}</strong></button></li>`;
 const pestañasVentas = () => `<div class="segmento" role="group" aria-label="Ventas">${[['resumen', 'Resumen'], ['historial', 'Historial']].map(([k, t]) => `<button data-a="vt" data-v="${k}" aria-pressed="${S.vt === k}">${t}</button>`).join('')}</div>`;
+async function cargarAnual() {
+  const d = new Date(); try { S.anual = (await DB.ventasDesde(new Date(d.getFullYear(), d.getMonth() - 11, 1).getTime())).sort((a, b) => a.at - b.at); if (S.vista === 'ventas' && S.vt === 'resumen' && S.rango === 'ano') pintar(); } catch (e) { fallo(e); }
+}
 function vistaVentas() {
   if (S.vt === 'historial') return vistaHistorial();
-  const l = ventasDe(S.rango), r = resumen(l);
-  const prev = S.rango === 'hoy' ? resumen(ventasDe('ayer').filter(v => v.at < inicioDia(Date.now(), 1) + (Date.now() - inicioDia()))) : null;
-  const dif = prev && prev.total ? r.total - prev.total : 0;
-  const top = [...r.productos.values()].sort((a, b) => b.total - a.total).slice(0, 6), max = top[0]?.total || 1, ult = l.slice(-6).reverse();
-  $('#vista').innerHTML = `<div class="pagina"><header class="titulo"><h1>Ventas</h1>${pestañasVentas()}</header>
-    <section class="vendido"><div class="cifra"><span>${{ hoy: 'Hoy vendiste', ayer: 'Ayer vendiste', semana: 'En 7 días vendiste', mes: 'En 30 días vendiste' }[S.rango]}</span><strong>${$$(r.total)}</strong><p>${dif ? `${$$(Math.abs(dif))} ${dif > 0 ? 'más' : 'menos'} que ayer a esta hora` : plural(r.num, 'venta', 'ventas')}</p></div>
-    <div class="grafica"><div class="segmento" role="group" aria-label="Periodo">${Object.entries(RANGOS).map(([k, t]) => `<button data-a="rango" data-v="${k}" aria-pressed="${S.rango === k}">${t}</button>`).join('')}</div>${barras(l)}</div></section>
-    <dl class="datos"><div><dt>Ventas</dt><dd>${r.num}</dd></div><div><dt>Promedio por venta</dt><dd>${$$(r.num ? Math.round(r.total / r.num / 100) * 100 : 0)}</dd></div><div><dt>Ganancia estimada</dt><dd>${$$(r.ganancia)}</dd></div>${Object.entries(PAGOS).map(([k, t]) => `<div><dt>${t}</dt><dd>${$$(r.pagos[k] || 0)}</dd></div>`).join('')}</dl>
-    ${r.sinCosto ? `<p class="nota">La ganancia no incluye ${$$(r.sinCosto)} de productos sin costo registrado.</p>` : ''}${r.padresNum ? `<p class="nota">Aparte, los Padres se llevaron productos con valor de ${$$(r.padresValor)}. No se suma a lo vendido.</p>` : ''}
-    <div class="dos"><section class="bloque"><h3>Lo que más se vendió</h3>${top.length ? `<ol class="top">${top.map(t => `<li><span>${esc(t.nombre)}</span><small>${cant(t.cant, t.unidad)}</small><strong>${$$(t.total)}</strong><i><b style="width:${(t.total / max * 100).toFixed(1)}%"></b></i></li>`).join('')}</ol>` : '<p class="vacio">Aquí verás tus productos más vendidos.</p>'}</section>
-    <section class="bloque"><header><h3>Últimas ventas</h3><button class="enlace" data-a="vt" data-v="historial">Ver historial</button></header>${ult.length ? `<ul class="lista">${ult.map(v => renglonVenta(v, S.rango === 'semana' || S.rango === 'mes')).join('')}</ul>` : '<p class="vacio">Todavía no hay ventas en este periodo.</p>'}</section></div></div>`;
+  const ano = S.rango === 'ano'; if (ano && !S.anual) { cargarAnual(); if ($('.tablero')) return; }
+  const todas = ano ? S.anual || [] : S.ventas, per = periodo(S.rango), l = entre(todas, per.desde, per.hasta), r = resumen(l), b = resumen(entre(todas, per.antes, per.antesHasta)), texto = COMPARA[S.rango][2];
+  const prom = x => x.num ? Math.round(x.total / x.num / 100) * 100 : 0, ult = l.slice(-5).reverse(), catDe = id => S.productos.get(id)?.cat || 'Otros', porCat = porCategoria(r.productos, catDe);
+  const cats = [...porCat].map(([t, v]) => ({ t, v, color: colorCat(t) })), orden = todasCats(); cats.sort((x, y) => orden.indexOf(x.t) - orden.indexOf(y.t));
+  const chicas = cats.filter(x => x.color === SERIES[6]), partes = chicas.length > 1 ? [...cats.filter(x => x.color !== SERIES[6]), { t: 'Otras', v: chicas.reduce((n, x) => n + x.v, 0), color: SERIES[6] }] : cats;
+  const pagos = Object.entries(PAGOS).map(([k, t], i) => ({ t, v: r.pagos[k] || 0, color: ['#008a5e', '#257de0', '#f2a600'][i] }));
+  $('#vista').innerHTML = `<div class="pagina tablero"><header class="titulo"><h1>Ventas</h1>${pestañasVentas()}</header>
+    <div class="periodo"><div class="segmento" role="group" aria-label="Periodo">${Object.entries(RANGOS).map(([k, t]) => `<button data-a="rango" data-v="${k}" aria-pressed="${S.rango === k}">${t}</button>`).join('')}</div><span>${esc(mayus(S.rango === 'hoy' || S.rango === 'ayer' ? fLargo.format(per.desde) : ano ? `${fMes.format(per.desde)} a ${fMes.format(Date.now())}` : `${fFecha.format(per.desde)} a ${fFecha.format(Date.now())}`))}</span></div>
+    <section class="indicadores"><div class="principal-kpi"><h2>Vendido</h2><strong>${$$(r.total)}</strong>${diferencia(r.total, b.total, texto)}</div>
+      <div><h2>Ventas</h2><strong>${fNum.format(r.num)}</strong>${diferencia(r.num, b.num)}</div><div><h2>Promedio por venta</h2><strong>${$$(prom(r))}</strong>${diferencia(prom(r), prom(b))}</div><div><h2>Ganancia estimada</h2><strong>${$$(Math.round(r.ganancia / 100) * 100)}</strong>${diferencia(r.ganancia, b.ganancia)}</div></section>
+    ${r.sinCosto ? `<p class="nota">La ganancia no incluye ${$$(r.sinCosto)} de productos sin costo registrado.</p>` : ''}
+    <section class="tarjeta"><h2>${{ hora: 'Venta por hora', dia: 'Venta por día', mes: 'Venta por mes' }[per.tipo]}</h2>${graficaVentas(S.rango, todas, per)}</section>
+    <div class="pares"><section class="tarjeta"><header><h2>Lo que más se vende</h2><div class="segmento chico" role="group" aria-label="Ordenar por">${Object.entries(MEDIDAS).map(([k, t]) => `<button data-a="medida" data-v="${k}" aria-pressed="${S.medida === k}">${t}</button>`).join('')}</div></header>${graficaProductos(r.productos)}</section>
+    <div class="apilados"><section class="tarjeta"><h2>Por categoría</h2>${r.total ? reparto(partes, r.total) : '<p class="vacio">Sin ventas en este periodo.</p>'}</section>
+    <section class="tarjeta"><h2>Cómo te pagan</h2>${r.total ? reparto(pagos, r.total) : '<p class="vacio">Sin ventas en este periodo.</p>'}${r.padresNum ? `<p class="aparte">Aparte, los Padres se llevaron productos con valor de <b>${$$(r.padresValor)}</b>. No se suma a lo vendido.</p>` : ''}</section></div></div>
+    <div class="pares"><section class="tarjeta"><h2>Tus horas fuertes</h2><p class="bajo-titulo">Promedio de las últimas 4 semanas</p>${graficaHoras()}</section>
+    <section class="tarjeta"><header><h2>Últimas ventas</h2><button class="enlace" data-a="vt" data-v="historial">Ver historial</button></header>${ult.length ? `<ul class="lista">${ult.map(v => renglonVenta(v, S.rango !== 'hoy' && S.rango !== 'ayer')).join('')}</ul>` : '<p class="vacio">Todavía no hay ventas en este periodo.</p>'}</section></div></div>`;
 }
 function hojaVenta(id) {
   const v = buscarVenta(id); if (!v) return; const pad = v.pago === 'padres', valor = totalDe(v.items);
@@ -412,8 +389,8 @@ function pintarInventario() {
   const orden = todasCats(); l.sort((a, b) => orden.indexOf(a.cat) - orden.indexOf(b.cat) || a.nombre.localeCompare(b.nombre, 'es'));
   let cat = null;
   $('#inv').innerHTML = l.map(p => {
-    const e = estado(p), d = diasRestantes(p, ritmo(p)), sep = p.cat !== cat ? `<li class="grupo"><i class="sello" style="--t:${tinte(p.cat)}">${dibujo(p.cat)}</i>${esc(p.cat)}</li>` : ''; cat = p.cat;
-    return sep + `<li class="prod"><button class="abre" data-a="editar" data-v="${esc(p.id)}"><span>${esc(p.nombre)}</span><small>${$$(p.precio)}${p.unidad === 'kg' ? ' por kg' : ''}</small></button>
+    const e = estado(p), d = diasRestantes(p, ritmo(p)), sep = p.cat !== cat ? `<li class="grupo"><i style="background:${colorCat(p.cat)}"></i>${esc(p.cat)}</li>` : ''; cat = p.cat;
+    return sep + `<li class="prod"><button class="abre" data-a="editar" data-v="${esc(p.id)}"><span>${esc(p.nombre)}</span></button><span class="precio">${$$(p.precio)}${p.unidad === 'kg' ? '<small> kg</small>' : ''}</span>
       <span class="alcanza">${p.stock > 0 && d < 60 ? (d < 1 ? 'Menos de un día' : 'Para ' + plural(Math.floor(d), 'día', 'días')) : ''}</span><span class="chip ${e}">${{ ok: '', bajo: 'Por acabarse', agotado: 'Agotado' }[e]}</span>
       <button class="existencia ${e}" data-a="contar" data-v="${esc(p.id)}" aria-label="Cambiar existencias de ${esc(p.nombre)}, hay ${cant(p.stock, p.unidad)}">${cant(p.stock, p.unidad)}</button></li>`;
   }).join('') || `<li class="vacio">${activos().length ? 'Ningún producto en esta lista.' : 'Agrega tu primer producto con nombre y precio. Lo demás puede esperar.'}</li>`;
@@ -423,7 +400,7 @@ function vistaInventario() {
   $('#vista').innerHTML = `<div class="pagina"><header class="titulo"><h1>Inventario</h1><button class="btn fuerte" data-a="nuevo">${ico('mas')}Agregar producto</button></header>
     <div class="filtros"><div class="segmento" role="group" aria-label="Mostrar">${[['todos', 'Todos', t.length], ['bajo', 'Por acabarse', b], ['agotado', 'Agotados', a]].map(([k, n, c]) => `<button data-a="inv" data-v="${k}" aria-pressed="${S.inv === k}">${n} <small>${c}</small></button>`).join('')}</div>
     <label class="busca">${ico('lupa')}<input id="busca-inv" type="search" placeholder="Buscar" value="${esc(S.buscaInv)}" autocomplete="off" aria-label="Buscar en inventario"></label></div>
-    <ul class="inventario" id="inv"></ul>${valor ? `<p class="nota">Tienes ${$$(valor)} en mercancía, a precio de costo.</p>` : ''}</div>`;
+    <div class="inventario"><p class="prod cabeza" aria-hidden="true"><span>Producto</span><span class="precio">Precio</span><span class="alcanza">Alcanza</span><span>Estado</span><span>Hay</span></p><ul id="inv"></ul></div>${valor ? `<p class="nota">Tienes ${$$(valor)} en mercancía, a precio de costo.</p>` : ''}</div>`;
   pintarInventario();
 }
 function hojaContar(id) {
@@ -580,18 +557,18 @@ async function dibujarLista(k, ls) {
   for (let h = 0; h < hojas; h++) {
     const fs = ls.slice(h * POR_HOJA, (h + 1) * POR_HOJA), c = document.createElement('canvas'), x = c.getContext('2d');
     c.width = W; c.height = CAB + 40 + fs.length * ALTO + 110;
-    x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height); x.fillStyle = '#1c1020'; x.fillRect(0, 0, W, CAB);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height); x.fillStyle = '#cf0068'; x.fillRect(0, 0, W, CAB);
     x.fillStyle = '#fff'; x.font = '800 68px Hanken, sans-serif'; x.fillText(recortar(x, k ? nomProv(k) : 'Lista de pedido', W - M * 2 - 340), M, 128);
     if (logo.naturalWidth) x.drawImage(logo, W - M - 300, 66, 300, 68);
-    x.fillStyle = '#d9cfdd'; x.font = '500 34px Hanken, sans-serif'; x.fillText(`Pedido del ${fecha}`, M, 188); if (hojas > 1) { x.textAlign = 'right'; x.fillText(`Hoja ${h + 1} de ${hojas}`, W - M, 188); x.textAlign = 'left'; }
+    x.fillStyle = '#fff'; x.font = '500 34px Hanken, sans-serif'; x.fillText(`Pedido del ${fecha}`, M, 188); if (hojas > 1) { x.textAlign = 'right'; x.fillText(`Hoja ${h + 1} de ${hojas}`, W - M, 188); x.textAlign = 'left'; }
     fs.forEach(({ p, n }, i) => {
       const y = CAB + 40 + i * ALTO, q = cant(n, p.unidad), cj = cajasDe(p, n);
-      if (i % 2) { x.fillStyle = '#f6f3f7'; x.fillRect(0, y, W, ALTO); }
+      if (i % 2) { x.fillStyle = '#f6f7f8'; x.fillRect(0, y, W, ALTO); }
       x.fillStyle = '#cf0068'; x.font = '800 44px Hanken, sans-serif'; x.textAlign = 'right'; x.fillText(q, M + 150, y + 57); x.textAlign = 'left';
-      let ancho = W - M * 2 - 190; if (cj) { x.fillStyle = '#6b6072'; x.font = '500 30px Hanken, sans-serif'; x.textAlign = 'right'; x.fillText(cj, W - M, y + 54); ancho -= x.measureText(cj).width + 24; x.textAlign = 'left'; }
-      x.fillStyle = '#1c1020'; x.font = '600 38px Hanken, sans-serif'; x.fillText(recortar(x, p.nombre, ancho), M + 190, y + 55);
+      let ancho = W - M * 2 - 190; if (cj) { x.fillStyle = '#5f626b'; x.font = '500 30px Hanken, sans-serif'; x.textAlign = 'right'; x.fillText(cj, W - M, y + 54); ancho -= x.measureText(cj).width + 24; x.textAlign = 'left'; }
+      x.fillStyle = '#17181c'; x.font = '600 38px Hanken, sans-serif'; x.fillText(recortar(x, p.nombre, ancho), M + 190, y + 55);
     });
-    x.fillStyle = '#6b6072'; x.font = '500 32px Hanken, sans-serif'; x.fillText(plural(ls.length, 'producto', 'productos') + ' en total', M, c.height - 42);
+    x.fillStyle = '#5f626b'; x.font = '500 32px Hanken, sans-serif'; x.fillText(plural(ls.length, 'producto', 'productos') + ' en total', M, c.height - 42);
     const b = await new Promise(ok => c.toBlob(ok, 'image/png')); if (!b) throw new Error('No se pudo dibujar la lista');
     r.push(new File([b], `Pedido ${(k ? nomProv(k) : 'Leoxxito').replace(/[\\/:*?"<>|]/g, ' ')} ${claveDia(Date.now())}${hojas > 1 ? ` (${h + 1})` : ''}.png`, { type: 'image/png' }));
   }
@@ -744,7 +721,7 @@ const A = {
   paga: v => registrarVenta('efectivo', Number(v)), 'paga-con': v => registrarVenta(v, totalDe(S.ticket)),
   'nueva-venta': () => { if (recienCobrada()) return; S.hecha = null; $('#ticket').classList.remove('abierto'); pintarTicket(); },
   'deshacer-venta': v => { if (!recienCobrada()) cancelarVenta(v, true); },
-  rango: v => { S.rango = v; pintar(); }, 'ver-venta': hojaVenta, 'cancelar-venta': v => cancelarVenta(v),
+  rango: v => { S.rango = v; if (v === 'ano') S.anual = null; pintar1(); }, medida: v => { S.medida = v; pintar1(); }, 'ver-venta': hojaVenta, 'cancelar-venta': v => cancelarVenta(v),
   inv: v => { S.inv = v; pintar(); }, contar: hojaContar, editar: v => hojaProducto(v), nuevo: v => hojaProducto('', /^\d{6,14}$/.test(v) ? { codigo: v } : { nombre: v || '' }),
   'modo-contar': (v, b) => { $('#f-contar').modo.value = v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#f-contar [name=n]').focus(); },
   'quitar-producto': v => { const p = S.productos.get(v); confirmar(`¿Quitar ${p.nombre}?`, 'Ya no aparecerá para vender. Las ventas anteriores se conservan.', 'Quitar', async () => { const n = { ...p, activo: false }; await DB.guardar({ productos: [n] }); S.productos.set(v, n); S.ticket = S.ticket.filter(i => i.id !== v); kv('ticket', S.ticket); cerrarHoja(); pintar(); insignia(); toast(`${p.nombre} ya no está en la lista`); }); },
