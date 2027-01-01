@@ -21,3 +21,6 @@ Cada aparato guarda todo y vende sin internet. Al haber conexión se igualan. To
 
 ## Cuentas
 Super administrador (todo), administrador (inventario, precios, pedidos y estadísticas) y dos que solo venden. Se crean en Ajustes y están en `js/cuentas.js`. Sus números no están en este código ni en las copias. Como la contraseña, son una puerta y no un cifrado. Prueba: `node pruebas/cuentas.js`.
+
+## Seguridad
+Cada aparato unido tiene su propio pase en el servidor: al quitarlo en Ajustes, «Aparatos unidos», deja de ser atendido y borra sus datos la próxima vez que se conecta. La contraseña del super administrador es de 6 números y los intentos se cuentan por cuenta. Los datos guardados en cada aparato no van cifrados por la app: los protege el bloqueo del propio iPad o iPhone.

@@ -9,14 +9,14 @@ const c=await b.newContext({viewport:{width:w,height:h},locale:'es-MX'}),p=await
 const tec=async t=>{for(const x of t)await p.click(`#candado [data-c="${x}"]`)},fuera=()=>p.waitForFunction(()=>!document.querySelector('#candado').open),entra=async(n,t)=>{await p.click(`.elegir-cuenta button:has-text("${n}")`);await tec(t);await fuera()},sale=()=>p.evaluate(()=>A.bloquear());
 await p.goto(U);await p.click('[data-a=ver-ejemplo]');await p.waitForSelector('.ficha');
 // ya había contraseña: pasa a ser la del super administrador, con su código
-await p.evaluate(()=>A.ir('ajustes'));await p.click('[data-a=clave-crear]');await tec('4826');await p.waitForSelector('h2:text("Escríbela otra vez")');await tec('4826');await p.waitForSelector('button:text("Ya lo apunté")');const rec=(await p.textContent('#candado h2')).replace(/\D/g,'');await p.click('button:text("Ya lo apunté")');await fuera();
+await p.evaluate(()=>A.ir('ajustes'));await p.click('[data-a=clave-crear]');await tec('482613');await p.waitForSelector('h2:text("Escríbela otra vez")');await tec('482613');await p.waitForSelector('button:text("Ya lo apunté")');const rec=(await p.textContent('#candado h2')).replace(/\D/g,'');await p.click('button:text("Ya lo apunté")');await fuera();
 await foto(p,k+'-ajustes0');const antes=await p.evaluate(()=>[S.productos.size,S.ventas.length]);
 await p.click('[data-a=cuentas-crear]');await foto(p,k+'-crear');await p.click('footer .fuerte');await p.waitForSelector('.error');
-await p.fill('[name=n-admin]','4826');await p.fill('[name=n-v1]','1357');await p.fill('[name=n-v2]','8642');await p.click('footer .fuerte');await p.waitForSelector('.error:has-text("tu contraseña")');
+await p.fill('[name=n-admin]','1357');await p.fill('[name=n-v1]','1357');await p.fill('[name=n-v2]','8642');await p.click('footer .fuerte');await p.waitForSelector('.error:has-text("mismos números")');
 await p.fill('[name=n-admin]','2468');await p.click('footer .fuerte');await p.waitForSelector('.cuentas-l');await foto(p,k+'-ajustes');
 await p.reload();await p.waitForSelector('.elegir-cuenta');await p.waitForTimeout(300);await foto(p,k+'-quien');
 // quien vende: solo la pantalla de vender
-await p.click('.elegir-cuenta button:has-text("Sección B")');await p.keyboard.type('4826');await p.waitForSelector('#c-sub.mal');await foto(p,k+'-clave');await p.keyboard.type('1357');await fuera();await p.waitForSelector('.ficha');
+await p.click('.elegir-cuenta button:has-text("Sección B")');await p.keyboard.type('482613');await p.waitForSelector('#c-sub.mal');await foto(p,k+'-clave');await p.keyboard.type('1357');await fuera();await p.waitForSelector('.ficha');
 assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('#menu button')].map(b=>b.dataset.a+(b.dataset.v||''))),['irvender','bloquear']);assert.equal(await p.locator('.ficha.nueva').count(),0);assert.doesNotMatch(await p.innerText('.vender'),/vendido|Padres/);
 await p.evaluate(()=>{for(const v of['ventas','ajustes','inventario']){A.ir(v)}});assert(await p.locator('.vender').count());
 // ni poniendo a mano un botón que no le toca
@@ -24,6 +24,8 @@ await p.evaluate(()=>{const x=document.createElement('button');x.id='trampa';x.d
 await p.keyboard.type('7501234567890');await p.keyboard.press('Enter');assert.equal(await p.locator('#f-prod').count(),0,'no da de alta productos');
 await p.click('.ficha:has-text("Mazapán")');if(k==='i')await p.click('#barra');await foto(p,k+'-vende');await p.click('.exacto');await p.waitForSelector('.resultado');
 assert.equal(await p.evaluate(()=>S.ventas.at(-1).quien),'v1');const id=await p.evaluate(()=>S.ventas.at(-1).id);
+// un código desconocido escrito en el buscador tampoco abre el alta
+await p.click('[data-a=nueva-venta]').catch(()=>{});await p.evaluate(()=>{S.hecha=null;pintar()});await p.fill('#busca','7501234567890');await p.press('#busca','Enter');await p.waitForTimeout(100);assert.equal(await p.locator('#f-prod').count(),0);await p.fill('#busca','');
 // no cancela lo de otros ni lo que ya tiene rato
 await p.evaluate(()=>cancelarVenta(S.ventas[0].id));await p.evaluate(id=>{const v=S.ventas.find(x=>x.id===id);v.at-=700000;return cancelarVenta(id)},id);assert.equal(await p.evaluate(id=>S.ventas.find(x=>x.id===id).cancelada,id),false);
 // el administrador: inventario y estadísticas, pero no cuentas, ni borrar, ni unir aparatos
@@ -31,12 +33,15 @@ await sale();await p.click('[data-c=qadmin]');await tec('2468');await fuera();
 await p.evaluate(()=>A.ir('ventas'));await p.waitForSelector('.quienes');await foto(p,k+'-ventas');await p.click('.quienes [data-v=v1]');await p.waitForFunction(()=>document.querySelector('.principal-kpi strong').textContent==='$7');
 await p.evaluate(()=>A.vt('historial'));await p.waitForSelector('#historial .lista li');assert.equal(await p.locator('#historial .lista li').count(),1);await foto(p,k+'-historial');
 await p.evaluate(()=>A.ir('ajustes'));for(const a of['cuenta','cuentas-crear','borrar-todo','clave-cambiar','sincro-activar'])assert.equal(await p.locator(`#vista [data-a=${a}]`).count(),0,a);assert.equal(await p.locator('#restaurar').count(),0);await p.evaluate(()=>A.ir('inventario'));await p.waitForSelector('.prod');
+// entrar con una cuenta propia no borra los fallos hechos contra la del super administrador, y sin código no hay atajo
+for(let i=0;i<4;i++){await sale();await p.click('[data-c=qsuper]');await tec('99999'+i);await p.waitForSelector('#c-sub.mal');if(i<3){await p.click('button:text("Cambiar de cuenta")');await p.click('[data-c=qadmin]');await tec('2468');await fuera()}}
+await tec('999998');await p.waitForSelector('#c-sub:has-text("Espera")');await p.evaluate(()=>{const c=JSON.parse(localStorage['leoxxito-clave']);c.intentos.super.pausa=0;localStorage['leoxxito-clave']=JSON.stringify(c)});await p.click('button:text("Olvidé mi contraseña")');await p.click('button:text("No tengo el código")');await p.waitForSelector('h2:text("Hace falta el código")');assert.equal(await p.locator('button:text("Empezar la espera")').count(),0);await p.click('button:text("Volver")');await p.click('button:text("Volver")');await p.click('button:text("Cambiar de cuenta")');await p.click('[data-c=qadmin]');await tec('2468');await fuera();
 // olvidar la del super administrador: su código sigue sirviendo
-await sale();await p.click('.elegir-cuenta button:has-text("Super")');await p.click('button:text("Olvidé mi contraseña")');await tec(rec);await p.waitForSelector('h2:text("Elige 4 números")');await tec('7305');await p.waitForSelector('h2:text("Escríbela otra vez")');await tec('7305');await p.click('button:text("Ya lo apunté")');await fuera();
+await sale();await p.click('.elegir-cuenta button:has-text("Super")');await p.click('button:text("Olvidé mi contraseña")');await tec(rec);await p.waitForSelector('h2:text("Elige 6 números")');await tec('730519');await p.waitForSelector('h2:text("Escríbela otra vez")');await tec('730519');await p.click('button:text("Ya lo apunté")');await fuera();
 assert.equal(await p.evaluate(()=>S.yo),'super');await p.evaluate(()=>A.ir('ajustes'));await p.click('[data-a=cuenta][data-v=v1]');await foto(p,k+'-cuenta');await p.fill('[name=nombre]','Cafetería');await p.click('footer .fuerte');await p.waitForSelector('.cuentas-l :text("Cafetería")');
 // empezar de cero conserva las cuentas; la copia no las lleva
 const copia=await p.evaluate(async()=>{let j;const o=JSON.stringify;const f=window.File;window.File=class extends f{constructor(a,...r){super(a,...r);j=a[0]}};navigator.canShare=()=>false;await respaldar();window.File=f;return j});assert(copia.includes('Mazapán')&&!copia.includes('"rec"'));
 assert.deepEqual(await p.evaluate(()=>[S.productos.size,S.ventas.length]),[antes[0],antes[1]+1]);
-await p.evaluate(()=>vaciarTodo());assert.equal(await p.evaluate(()=>S.cuentas.length),4);await p.reload();await p.click('.elegir-cuenta button:has-text("Super")');await tec('7305');await fuera();assert.equal(await p.evaluate(()=>S.productos.size),0);
+await p.evaluate(()=>vaciarTodo());assert.equal(await p.evaluate(()=>S.cuentas.length),4);await p.reload();await p.click('.elegir-cuenta button:has-text("Super")');await tec('730519');await fuera();assert.equal(await p.evaluate(()=>S.productos.size),0);
 }));
 assert.deepEqual(errs,[]);console.log('cuentas: ok');process.exit()})().catch(e=>{console.error(e);process.exit(1)});

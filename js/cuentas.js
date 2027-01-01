@@ -4,7 +4,7 @@
 const ROLES = { super: 'Super administrador', admin: 'Administrador', venta: 'Solo vende' };
 const CUENTAS_NUEVAS = [['super', 'Super administrador', 'super'], ['admin', 'Administrador', 'admin'], ['v1', 'Sección B', 'venta'], ['v2', 'Precas', 'venta']];
 const COLOR_CUENTA = { super: '#ffc93d', admin: '#b3a1ff', v1: '#6db8ff', v2: '#ff9ccb' };
-const SOLO_SUPER = new Set(['cuentas-crear', 'cuenta', 'borrar-todo', 'sincro-activar', 'sincro-activar-ya', 'sincro-codigo', 'sincro-unir', 'sincro-quitar', 'clave-crear', 'clave-cambiar', 'clave-quitar', 'restaurar', 'clave-min']);
+const SOLO_SUPER = new Set(['cuentas-crear', 'cuenta', 'cuenta-pausa', 'aparato', 'aparato-quitar', 'borrar-todo', 'sincro-activar', 'sincro-activar-ya', 'sincro-codigo', 'sincro-unir', 'sincro-quitar', 'clave-crear', 'clave-cambiar', 'clave-quitar', 'restaurar', 'clave-min']);
 const PARA_VENDER = new Set(['ir', 'cat', 'agregar', 'mas', 'menos', 'cantidad', 'poner', 'vaciar', 'devolver', 'ver-ticket', 'cobrar', 'tecla', 'registrar', 'paga', 'paga-con', 'nueva-venta', 'deshacer-venta', 'ver-venta', 'cancelar-venta', 'cerrar', 'confirmado', 'bloquear', 'actualizar']);
 
 const yo = () => S.cuentas.find(c => c.id === S.yo);
@@ -21,8 +21,10 @@ const RATO = 600000;
 const puedeCancelar = v => administra() || (v.quien === S.yo && Date.now() - v.at < RATO);
 const deCuenta = l => S.de === null ? l : l.filter(v => (v.quien || '') === S.de);
 
-async function guardarCuentas(l) { await DB.guardar({ kv: [{ id: 'cuentas', v: l }] }); ponerCuentas(l); }
+async function guardarCuentas(l) { await DB.guardar({ kv: [{ id: 'cuentas', v: l }] }); ponerCuentas(l); S.fuera = false; }
 function ponerCuentas(l) {
+  // Si a quien está dentro le cambiaron los números o le pausaron la cuenta, sale en cuanto no tenga una venta en pantalla.
+  const antes = yo(), ahora = l.find(c => c.id === S.yo); if (ahora && (ahora.pausada || (antes && antes.pin !== ahora.pin))) S.fuera = true;
   S.cuentas = l; if (!S.cuentas.some(c => c.id === S.yo)) S.yo = '';
   if (S.de && S.cuentas.length && !S.cuentas.some(c => c.id === S.de)) S.de = null;
   Candado.recordar(l);
@@ -39,7 +41,7 @@ const crearCuentas = f => unaVez(async () => {
   for (const [id, , r] of CUENTAS_NUEVAS) {
     const nombre = f['c-' + id].value.trim().replace(/\s+/g, ' '); if (!nombre) return toastEnHoja('Falta un nombre.');
     if (l.some(c => plano(c.nombre) === plano(nombre))) return toastEnHoja('Hay dos cuentas con el mismo nombre.');
-    if (r === 'super') { l.push({ id, nombre, rol: r, sal: clave.sal, pin: clave.pin, rec: clave.rec }); continue; }
+    if (r === 'super') { l.push({ id, nombre, rol: r, sal: clave.sal, pin: clave.pin, rec: clave.rec, largo: clave.largo || 4 }); continue; }
     const n = f['n-' + id].value.trim(), mal = numerosMal(n); if (mal) return toastEnHoja(mal);
     const sal = uid(); l.push({ id, nombre, rol: r, sal, n });
   }
@@ -50,8 +52,12 @@ const crearCuentas = f => unaVez(async () => {
 });
 function hojaCuenta(id) {
   const c = S.cuentas.find(x => x.id === id); if (!c) return;
-  abrirHoja(c.nombre, `<form id="f-cuenta" data-v="${esc(id)}" autocomplete="off"><label class="campo"><span>Nombre</span><input name="nombre" value="${esc(c.nombre)}" maxlength="24"></label>${c.rol === 'super' ? '<p class="texto">Tus números se cambian en Ajustes, Contraseña.</p>' : campoNumeros('nuevo', 'Números nuevos (opcional)')}</form>`, '<button class="btn fuerte" form="f-cuenta">Guardar</button>', 'chica');
+  abrirHoja(c.nombre, `<form id="f-cuenta" data-v="${esc(id)}" autocomplete="off"><label class="campo"><span>Nombre</span><input name="nombre" value="${esc(c.nombre)}" maxlength="24"></label>${c.rol === 'super' ? '<p class="texto">Tus números se cambian en Ajustes, Contraseña.</p>' : campoNumeros('nuevo', 'Números nuevos (opcional)')}</form>`, (c.rol === 'super' ? '' : `<button class="btn" data-a="cuenta-pausa" data-v="${esc(id)}">${c.pausada ? 'Reactivar' : 'Pausar'}</button>`) + '<button class="btn fuerte" form="f-cuenta">Guardar</button>', 'chica');
 }
+const pausarCuenta = id => unaVez(async () => {
+  const c = S.cuentas.find(x => x.id === id); if (!c || c.rol === 'super') return;
+  await guardarCuentas(S.cuentas.map(x => x.id === id ? { ...x, pausada: !c.pausada } : x)); cerrarHoja(); pintar(); toast(c.pausada ? `${c.nombre} ya puede entrar` : `${c.nombre} no podrá entrar hasta que la reactives`, null, 'bien');
+});
 const guardarCuenta = f => unaVez(async () => {
   const id = f.dataset.v, nombre = f.nombre.value.trim().replace(/\s+/g, ' '), n = f['n-nuevo']?.value.trim() || ''; if (!nombre) return toastEnHoja('Falta el nombre.');
   if (S.cuentas.some(c => c.id !== id && plano(c.nombre) === plano(nombre))) return toastEnHoja('Ya hay otra cuenta con ese nombre.');
@@ -68,7 +74,7 @@ function ajusteCuentas() {
   if (!S.cuentas.length) return '<section class="ajuste"><div><h3>Cuentas</h3><p>Tú ves todo, el administrador lleva inventario, precios y estadísticas, y dos cuentas solo venden. Cada venta queda con el nombre de quien la hizo.</p></div><button class="btn fuerte" data-a="cuentas-crear">Crear cuentas</button></section>';
   const salir = `<button class="btn" data-a="bloquear">Cambiar de cuenta</button>`;
   if (rol() !== 'super') return `<section class="ajuste"><div><h3>${esc(yo().nombre)}</h3><p>Las cuentas, la contraseña y la sincronización las cambia el super administrador.</p></div>${salir}</section>`;
-  return `<section class="ajuste cuentas-l"><div><h3>Cuentas</h3></div>${salir}<ul>${S.cuentas.map(c => `<li><button data-a="cuenta" data-v="${esc(c.id)}">${cara(c)}<span>${esc(c.nombre)}${c.nombre === ROLES[c.rol] ? '' : `<small>${ROLES[c.rol]}</small>`}</span>${ico('sigue')}</button></li>`).join('')}</ul></section>`;
+  return `<section class="ajuste cuentas-l"><div><h3>Cuentas</h3></div>${salir}<ul>${S.cuentas.map(c => `<li><button data-a="cuenta" data-v="${esc(c.id)}">${cara(c)}<span>${esc(c.nombre)}${c.pausada ? '<small>En pausa</small>' : c.nombre === ROLES[c.rol] ? '' : `<small>${ROLES[c.rol]}</small>`}</span>${ico('sigue')}</button></li>`).join('')}</ul></section>`;
 }
 const filtroCuentas = () => S.cuentas.length ? `<div class="quienes" role="group" aria-label="Ver ventas de">${[[null, 'Todas las cuentas'], ...S.cuentas.map(c => [c.id, c.nombre])].map(([id, t]) => `<button data-a="de" data-v="${esc(id ?? '*')}" aria-pressed="${S.de === id}">${id ? `<i style="background:${colorCuenta(id)}"></i>` : ''}${esc(t)}</button>`).join('')}</div>` : '';
 function repartoCuentas(l) {

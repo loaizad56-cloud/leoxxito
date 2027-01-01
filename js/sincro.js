@@ -5,7 +5,7 @@
 const SERVIDOR = window.LEOXXITO_SERVIDOR || { url: 'https://kbajugolfqetnidzphdr.supabase.co', clave: 'sb_publishable_n21CeMLb5dIolJh926p-uw_g-7HPSe0' };
 const Sincro = (() => {
   const enc = new TextEncoder(), dec = new TextDecoder();
-  let conf = null, llave = '', aes = null, corriendo = null, otra = false, espera, reloj, fallos = 0, alRecibir = async () => {}, alCambiar = () => {};
+  let conf = null, llave = '', aes = null, corriendo = null, otra = false, espera, reloj, fallos = 0, alta = null, alRetirar = async () => {}, alRecibir = async () => {}, alCambiar = () => {};
   const estado = { activa: false, pendientes: 0, ultima: 0, error: '' };
   const aB64 = b => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
   const deB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -32,9 +32,11 @@ const Sincro = (() => {
     } finally { clearTimeout(t); }
   }
 
+  const pase = () => ({ p_llave: llave, p_aparato: conf.aparato }), azar = () => aHex(crypto.getRandomValues(new Uint8Array(32)));
+  const tipo = () => /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'iPad' : 'Computadora';
   async function usar(c) { conf = c; const d = await derivar(c.secreto, 'leoxxito-tienda'); llave = d.id; aes = d.aes; estado.activa = true; }
   async function iniciar(opciones) {
-    alRecibir = opciones.alRecibir; alCambiar = opciones.alCambiar;
+    alRecibir = opciones.alRecibir; alRetirar = opciones.alRetirar; alCambiar = opciones.alCambiar;
     DB.alEncolar = () => { clearTimeout(espera); espera = setTimeout(sincronizar, 1200); };
     window.addEventListener('online', () => { fallos = 0; sincronizar(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { fallos = 0; sincronizar(); } });
@@ -52,16 +54,17 @@ const Sincro = (() => {
       try {
         do { otra = false; await ronda(); } while (otra && conf);
         fallos = 0; estado.error = ''; estado.ultima = Date.now(); if (conf) await DB.guardarConf({ ultima: estado.ultima });
-      } catch (e) { fallos++; estado.error = e.servidor ? 'servidor' : 'red'; if (e.servidor) console.warn('sincronizar', e.message); }
+      } catch (e) { if (e.message === 'retirado') { olvidar(false); await alRetirar(); return; } fallos++; estado.error = e.servidor ? 'servidor' : 'red'; if (e.servidor) console.warn('sincronizar', e.message); }
       finally { corriendo = null; estado.pendientes = conf ? await DB.pendientes().catch(() => estado.pendientes) : 0; alCambiar(); programar(); }
     })();
   }
   async function ronda() {
+    if (!conf.nombrado) { await rpc('nombrar_aparato', { ...pase(), p_id: '', p_nombre: await cifrar(aes, tipo()) }); conf = { ...conf, nombrado: true }; await DB.guardarConf({ nombrado: true }); }
     // Primero se recibe y después se manda, para mandar ya lo combinado.
     await recibir();
     for (;;) {
       const lote = await DB.siguientes(200, 1000000); if (!lote.length) break;
-      await rpc('subir', { p_llave: llave, p_filas: await Promise.all(lote.map(async x => ({ id: x.id, m: x.o.m || 1, dato: await cifrar(aes, { t: x.t, o: x.o }) }))) });
+      await rpc('subir', { ...pase(), p_filas: await Promise.all(lote.map(async x => ({ id: x.id, m: x.o.m || 1, dato: await cifrar(aes, { t: x.t, o: x.o }) }))) });
       await DB.enviados(lote);
     }
     await recibir();
@@ -69,7 +72,7 @@ const Sincro = (() => {
   async function recibir() {
     let hubo = false;
     for (;;) {
-      const filas = await rpc('bajar', { p_llave: llave, p_desde: conf.turno || 0 }); if (!filas.length) break;
+      const filas = await rpc('bajar', { ...pase(), p_desde: conf.turno || 0 }); if (!filas.length) break;
       const claros = await Promise.all(filas.map(f => descifrar(aes, f.dato))), turno = filas[filas.length - 1].turno;
       hubo = await DB.recibir(claros, turno) || hubo; conf = { ...conf, turno };
     }
@@ -78,24 +81,33 @@ const Sincro = (() => {
 
   // Primer aparato: crea la tienda en el servidor y pone en la cola todo lo que ya hay.
   async function activar() {
-    const secreto = aHex(crypto.getRandomValues(new Uint8Array(32))), d = await derivar(secreto, 'leoxxito-tienda');
-    await rpc('crear_tienda', { p_llave: d.id });
-    const c = { secreto, turno: 0, esquema: 2 }; await DB.encolarTodo(c); await usar(c); alCambiar(); await sincronizar();
+    // Si la respuesta se pierde, el segundo intento usa la misma llave y encuentra su tienda ya creada.
+    const { secreto, aparato } = alta ||= { secreto: azar(), aparato: azar() }, d = await derivar(secreto, 'leoxxito-tienda');
+    await rpc('crear_tienda', { p_llave: d.id, p_aparato: aparato }); alta = null;
+    const c = { secreto, aparato, turno: 0, esquema: 2 }; await DB.encolarTodo(c); await usar(c); alCambiar(); await sincronizar();
   }
   async function codigo() {
     const n = crypto.getRandomValues(new Uint32Array(2)), c = String((n[0] * 4294967296 + n[1]) % 100000000 | 0).replace('-', '').padStart(8, '0').slice(-8), d = await derivar(c, 'leoxxito-enlace');
-    await rpc('ofrecer_enlace', { p_llave: llave, p_id: d.id, p_dato: await cifrar(d.aes, { secreto: conf.secreto }) });
+    await rpc('ofrecer_enlace', { ...pase(), p_id: d.id, p_dato: await cifrar(d.aes, { secreto: conf.secreto }) });
     return c;
   }
   // Segundo aparato: recibe todo antes de mostrarse listo. Si se corta, no queda a medias.
   async function unir(c) {
-    const d = await derivar(c, 'leoxxito-enlace'), r = await rpc('tomar_enlace', { p_id: d.id });
+    const aparato = azar(), d = await derivar(c, 'leoxxito-enlace'), r = await rpc('tomar_enlace', { p_id: d.id, p_aparato: aparato });
     if (r === 'espera' || !r) return r || '';
     const { secreto } = await descifrar(d.aes, r);
-    await DB.reemplazarTodo({ kv: [{ id: 'iniciada', v: true }] }, { secreto, turno: 0, esquema: 2 }); await usar({ secreto, turno: 0, esquema: 2 });
+    await DB.reemplazarTodo({ kv: [{ id: 'iniciada', v: true }] }, { secreto, aparato, turno: 0, esquema: 2 }); await usar({ secreto, aparato, turno: 0, esquema: 2 });
     await sincronizar(); return 'listo';
   }
-  async function desunir() { conf = null; clearTimeout(reloj); Object.assign(estado, { activa: false, pendientes: 0, error: '' }); await corriendo; await DB.olvidarConf(); alCambiar(); }
-  const olvidar = () => { conf = null; clearTimeout(reloj); Object.assign(estado, { activa: false, pendientes: 0, error: '' }); };
-  return { estado, iniciar, sincronizar, activar, codigo, unir, desunir, olvidar, disponible: !window.LEOXXITO_PRUEBA };
+  async function aparatos() {
+    const l = await rpc('aparatos', pase());
+    return Promise.all(l.map(async a => ({ id: a.id, este: a.este, nombre: a.nombre ? await descifrar(aes, a.nombre).catch(() => 'Aparato') : 'Aparato', hace: Math.max(0, new Date(a.ahora) - new Date(a.visto)) })));
+  }
+  const nombrar = async (id, nombre) => rpc('nombrar_aparato', { ...pase(), p_id: id, p_nombre: await cifrar(aes, nombre) });
+  const quitar = id => rpc('quitar_aparato', { ...pase(), p_id: id });
+  // Avisa al servidor de que este aparato se va. Si no hay internet, queda en la lista y se puede quitar desde otro.
+  const despedirse = () => { if (conf) rpc('quitar_aparato', { ...pase(), p_id: '' }).catch(() => {}); };
+  async function desunir() { despedirse(); conf = null; clearTimeout(reloj); Object.assign(estado, { activa: false, pendientes: 0, error: '' }); await corriendo; await DB.olvidarConf(); alCambiar(); }
+  const olvidar = (avisa = true) => { if (avisa) despedirse(); conf = null; clearTimeout(reloj); Object.assign(estado, { activa: false, pendientes: 0, error: '' }); };
+  return { estado, iniciar, sincronizar, activar, codigo, unir, desunir, olvidar, aparatos, nombrar, quitar, disponible: !window.LEOXXITO_PRUEBA };
 })();

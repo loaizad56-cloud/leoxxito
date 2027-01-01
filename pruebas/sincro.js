@@ -5,7 +5,7 @@ const R = path.join(__dirname, '..'), T = { html: 'text/html', js: 'text/javascr
 (async () => {
   const { PGlite } = await import(process.env.PGLITE + '/dist/index.js'), pg = new PGlite();
   await pg.exec('create role anon; create role authenticated;'); const sql = fs.readFileSync(R + '/servidor/supabase.sql', 'utf8'); await pg.exec(sql); await pg.exec(sql); // se puede repetir
-  const ARGS = { crear_tienda: ['p_llave'], subir: ['p_llave', 'p_filas'], bajar: ['p_llave', 'p_desde'], ofrecer_enlace: ['p_llave', 'p_id', 'p_dato'], tomar_enlace: ['p_id'] };
+  const ARGS = { crear_tienda: ['p_llave', 'p_aparato'], subir: ['p_llave', 'p_aparato', 'p_filas'], bajar: ['p_llave', 'p_aparato', 'p_desde'], ofrecer_enlace: ['p_llave', 'p_aparato', 'p_id', 'p_dato'], tomar_enlace: ['p_id', 'p_aparato'], aparatos: ['p_llave', 'p_aparato'], nombrar_aparato: ['p_llave', 'p_aparato', 'p_id', 'p_nombre'], quitar_aparato: ['p_llave', 'p_aparato', 'p_id'] }, TABLA = ['bajar', 'aparatos'];
   let perder = 0, visto = '', turno = Promise.resolve();
   const srv = http.createServer((q, s) => {
     const u = new URL(q.url, 'http://x').pathname;
@@ -14,10 +14,10 @@ const R = path.join(__dirname, '..'), T = { html: 'text/html', js: 'text/javascr
         const f = u.split('/').pop(), d = JSON.parse(b); visto += b;
         try {
           await pg.exec('set role anon');
-          const r = await pg.query(f === 'bajar' ? 'select * from public.bajar($1,$2)' : `select public.${f}(${ARGS[f].map((_, i) => '$' + (i + 1)).join(',')}) as r`, ARGS[f].map(k => typeof d[k] === 'object' ? JSON.stringify(d[k]) : d[k]));
+          const r = await pg.query(TABLA.includes(f) ? `select * from public.${f}(${ARGS[f].map((_, i) => '$' + (i + 1)).join(',')})` : `select public.${f}(${ARGS[f].map((_, i) => '$' + (i + 1)).join(',')}) as r`, ARGS[f].map(k => typeof d[k] === 'object' ? JSON.stringify(d[k]) : d[k]));
           // El servidor guardó, pero la respuesta se pierde en el camino.
           if (f === 'subir' && perder > 0) { perder--; return q.socket.destroy(); }
-          s.writeHead(200, { 'content-type': 'application/json' }); s.end(JSON.stringify(f === 'bajar' ? r.rows : r.rows[0].r));
+          s.writeHead(200, { 'content-type': 'application/json' }); s.end(JSON.stringify(TABLA.includes(f) ? r.rows : r.rows[0].r));
         } catch (e) { s.writeHead(400, { 'content-type': 'application/json' }); s.end(JSON.stringify({ message: e.message })); }
         finally { await pg.exec('reset role'); }
       }); }); return;
@@ -78,19 +78,34 @@ const R = path.join(__dirname, '..'), T = { html: 'text/html', js: 'text/javascr
 
   // cuentas: se crean en un aparato y el otro las pide enseguida; cada venta lleva su nombre en los dos
   const tec = async (p, t) => { for (const k of t) await p.click(`#candado [data-c="${k}"]`); };
-  await A.evaluate(() => A.ir('ajustes')); await A.click('[data-a=cuentas-crear]'); await tec(A, '7305'); await A.waitForSelector('h2:text("Escríbela otra vez")'); await tec(A, '7305'); await A.click('button:text("Ya lo apunté")');
-  for (const [k, n] of [['admin', '2468'], ['v1', '1357'], ['v2', '8642']]) await A.fill(`[name=n-${k}]`, n); await A.click('footer .fuerte'); await A.waitForSelector('.cuentas-l');
+  await A.evaluate(() => A.ir('ajustes')); await A.click('[data-a=cuentas-crear]'); await tec(A, '730519'); await A.waitForSelector('h2:text("Escríbela otra vez")'); await tec(A, '730519'); await A.click('button:text("Ya lo apunté")');
+  for (const [k, n] of [['admin', '2468'], ['v1', '1357'], ['v2', '8642']]) await A.fill(`[name=n-${k}]`, n); await A.click('footer .fuerte'); await A.waitForSelector('[data-a=cuenta]');
   await sinc(); await B.waitForSelector('.elegir-cuenta button:has-text("Precas")'); await B.screenshot({ path: __dirname + '/s-cuentas-i.png' }); await B.click('.elegir-cuenta button:has-text("Precas")'); await tec(B, '8642'); await B.waitForFunction(() => !document.querySelector('#candado').open);
   await vender(B, 'Takis'); await B.evaluate(() => Sincro.sincronizar()); d = await iguales('con cuentas'); assert.deepEqual(await A.evaluate(() => [S.ventas.at(-1).quien, S.ventas.at(-1).nomQuien]), ['v2', 'Precas']);
   // un cambio de números hecho en el iPad vale en el iPhone
   await A.evaluate(() => A.ir('ajustes')); await A.click('[data-a=cuenta][data-v=v2]'); await A.fill('[name=n-nuevo]', '9517'); await A.click('footer .fuerte'); await A.waitForSelector('#hoja', { state: 'hidden' }); await sinc();
   await B.evaluate(() => A.bloquear()); await B.click('.elegir-cuenta button:has-text("Precas")'); await tec(B, '8642'); await B.waitForSelector('#c-sub.mal'); await tec(B, '9517'); await B.waitForFunction(() => !document.querySelector('#candado').open);
 
+  // todo desde el teléfono: el super administrador entra en B, cambia un precio, pausa una cuenta y ve los aparatos
+  await A.evaluate(() => A.bloquear()); await A.click('[data-c=qv1]'); await tec(A, '1357'); await A.waitForFunction(() => !document.querySelector('#candado').open); await A.evaluate(() => agregar(activos()[0].id));
+  await B.evaluate(() => A.bloquear()); await B.click('[data-c=qsuper]'); await tec(B, '730519'); await B.waitForFunction(() => !document.querySelector('#candado').open);
+  await B.evaluate(() => A.ir('inventario')); await B.click('.prod:has-text("Takis")'); await B.fill('[name=precio]', '25'); await B.click('footer .fuerte'); await B.waitForSelector('#hoja', { state: 'hidden' });
+  await B.evaluate(() => A.ir('ajustes')); await B.click('[data-a=cuenta][data-v=v1]'); await B.click('[data-a=cuenta-pausa]'); await B.waitForSelector('.cuentas-l small:text("En pausa")'); await sinc();
+  assert.equal(await A.evaluate(() => activos().find(p => p.nombre === 'Takis').precio), 2500); assert.equal(await A.evaluate(() => document.querySelector('#candado').open), false, 'no corta la venta en pantalla');
+  await A.evaluate(() => { A.vaciar(); }); await A.waitForFunction(() => document.querySelector('#candado').open, null, { timeout: 17000 }); await A.click('[data-c=qv1]'); await A.waitForSelector('text=está en pausa'); await A.click('button:text("Volver")');
+  await B.evaluate(() => { pintar(); }); await B.waitForSelector('#aparatos button'); assert.equal(await B.locator('#aparatos li').count(), 2); await B.locator('#aparatos').scrollIntoViewIfNeeded(); await B.screenshot({ path: __dirname + '/s-aparatos-i.png' });
+  await B.click('#aparatos button:has-text("Conectado")'); await B.fill('#f-aparato input', 'iPad del mostrador'); await B.click('footer .fuerte'); await B.waitForSelector('#aparatos :text("iPad del mostrador")');
+
   // lo que pasó por internet no dice nada legible, y nadie lee las tablas por fuera
-  assert.doesNotMatch(visto, /Coca|Mazapan|Takis|Barcel|precio|total|Precas|"pin"/); await pg.exec('set role anon'); await assert.rejects(pg.query('select * from privado.registros')); await assert.rejects(pg.query("select public.bajar(repeat('a',64),0)")); await assert.rejects(pg.query("select public.crear_tienda(repeat('a',64))"), /ocupada/); await pg.exec('reset role');
+  assert.doesNotMatch(visto, /Coca|Mazapan|Takis|Barcel|precio|total|Precas|"pin"/); await pg.exec('set role anon'); await assert.rejects(pg.query('select * from privado.registros')); await assert.rejects(pg.query("select public.bajar(repeat('a',64),repeat('b',64),0)")); await assert.rejects(pg.query("select public.crear_tienda(repeat('a',64),repeat('b',64))"), /ocupada/); await pg.exec('reset role');
   // adivinar códigos se frena
-  for (let i = 0; i < 25; i++) await pg.query("select public.tomar_enlace('x" + i + "')"); assert.equal((await pg.query("select public.tomar_enlace('y') r")).rows[0].r, 'espera');
-  // separar y restaurar dejan de enviar
-  await B.evaluate(() => Sincro.desunir()); await vender(B, 'Coca'); await sinc(); assert.notEqual(await foto(A), await foto(B));
+  for (let i = 0; i < 25; i++) await pg.query("select public.tomar_enlace('x" + i + "',repeat('b',64))"); assert.equal((await pg.query("select public.tomar_enlace('y',repeat('b',64)) r")).rows[0].r, 'espera');
+  // quitar un aparato perdido: el servidor ya no lo atiende y se borra solo al conectarse
+  const pase = await A.evaluate(async () => { const c = await DB.conf(); return [c.secreto, c.aparato]; }); assert.doesNotMatch(visto, new RegExp(pase[0]));
+  await ca.setOffline(true); await B.click('#aparatos button:has-text("mostrador")'); await B.screenshot({ path: __dirname + '/s-aparato-i.png' }); await B.click('[data-a=aparato-quitar]'); await B.screenshot({ path: __dirname + '/s-aparato-quitar-i.png' }); await B.click('[data-a=confirmado]'); await B.waitForFunction(() => document.querySelectorAll('#aparatos button').length === 1);
+  await ca.setOffline(false); await A.evaluate(() => Sincro.sincronizar()).catch(() => {}); await A.waitForSelector('[data-a=empezar]'); await A.waitForSelector('.toast:has-text("se quitó")'); assert.deepEqual(await A.evaluate(async () => [(await DB.todo('ventas')).length, (await DB.todo('productos')).length, await DB.conf(), localStorage['leoxxito-cuentas'], localStorage['leoxxito-clave']]), [0, 0, null, null, null].map(x => x === null ? undefined : x));
+  assert.equal((await pg.query('select count(*)::int n from privado.aparatos')).rows[0].n, 1);
+  // separar el último deja de enviar, conserva lo suyo y libera el servidor
+  await B.evaluate(() => Sincro.desunir()); await vender(B, 'Coca'); await B.waitForTimeout(400); assert.equal((await pg.query('select count(*)::int n from privado.tiendas')).rows[0].n, 0); assert(await B.evaluate(() => S.ventas.length > 5));
   assert.deepEqual(errs, []); console.log('sincronización entre dos aparatos: ok'); process.exit();
 })().catch(e => { console.error(e); process.exit(1); });

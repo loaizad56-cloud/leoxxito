@@ -654,16 +654,16 @@ function ajusteClave() {
   const c = Candado.datos;
   if (rol() !== 'super') return '';
   const con = S.cuentas.length > 0;
-  if (!c?.pin && !con) return '<section class="ajuste"><div><h3>Contraseña</h3><p>Pide 4 números para entrar a la app. Funciona sin internet.</p></div><button class="btn fuerte" data-a="clave-crear">Crear contraseña</button></section>';
-  return `<section class="ajuste"><div><h3>${con ? 'Tu contraseña' : 'Contraseña'}</h3><p>${con ? 'Es la del super administrador. Cada cuenta se pide' : 'Se pide'} al abrir la app y después de un rato sin usarla. No aparece con una venta a medias en pantalla.</p>
+  if (!c?.pin && !con) return '<section class="ajuste"><div><h3>Contraseña</h3><p>Pide 6 números para entrar a la app. Funciona sin internet.</p></div><button class="btn fuerte" data-a="clave-crear">Crear contraseña</button></section>';
+  return `<section class="ajuste"><div><h3>${con ? 'Tu contraseña' : 'Contraseña'}</h3><p>${con ? 'Es la del super administrador. Cada cuenta se pide' : 'Se pide'} al abrir la app y después de un rato sin usarla. No aparece con una venta a medias en pantalla.</p>${Candado.corta ? '<p class="consejo">La tuya tiene 4 números. Cámbiala por una de 6, es mucho más difícil de adivinar.</p>' : ''}
     <label class="campo corto"><span>Pedirla después de</span><select id="clave-min">${[[5, '5 minutos'], [15, '15 minutos'], [30, '30 minutos'], [60, '1 hora']].map(([n, t]) => `<option value="${n}" ${n === c.minutos ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
-    <div class="juntos"><button class="btn" data-a="clave-cambiar">Cambiar</button>${con ? '' : '<button class="btn" data-a="clave-quitar">Quitar</button>'}</div></section>`;
+    <div class="juntos"><button class="btn${Candado.corta ? ' fuerte' : ''}" data-a="clave-cambiar">Cambiar</button>${con ? '' : '<button class="btn" data-a="clave-quitar">Quitar</button>'}</div></section>`;
 }
 function vistaAjustes() {
   const n = puedeAvisar() ? Notification.permission : 'no', dias = S.respaldo ? Math.floor((Date.now() - S.respaldo) / DIA) : null;
   $('#vista').innerHTML = `<div class="pagina angosta"><header class="titulo"><h1>Ajustes</h1></header>
-    ${ajusteCuentas()}${DB.PRUEBA ? '' : ajusteSincro() + ajusteClave()}
-    <section class="ajuste"><div><h3>Notificaciones</h3><p>${{ granted: 'Activadas. Te avisan en el momento en que un producto llega a su mínimo, y una vez al día al abrir la app.', denied: 'Están bloqueadas. Actívalas en Ajustes del dispositivo, Notificaciones, Leoxxito.', default: 'Te avisan en el momento en que un producto se está acabando.', no: 'Funcionan cuando la app está instalada en la pantalla de inicio del iPad.' }[n]}</p></div>${n === 'default' ? '<button class="btn" data-a="notificaciones">Activar</button>' : ''}</section>
+    ${ajusteCuentas()}${DB.PRUEBA ? '' : ajusteSincro() + ajusteAparatos() + ajusteClave()}
+    <section class="ajuste"><div><h3>Notificaciones</h3><p>${{ granted: 'Activadas. Te avisan en el momento en que un producto llega a su mínimo, y una vez al día al abrir la app.', denied: 'Están bloqueadas. Actívalas en Ajustes del dispositivo, Notificaciones, Leoxxito.', default: 'Te avisan en el momento en que un producto se está acabando.', no: 'Funcionan cuando la app está instalada en la pantalla de inicio.' }[n]}</p></div>${n === 'default' ? '<button class="btn" data-a="notificaciones">Activar</button>' : ''}</section>
     <section class="ajuste"><div><h3>Copia de seguridad</h3><p>${DB.PRUEBA ? 'En la versión de prueba no se guarda nada. En la app instalada podrás guardar una copia en Archivos o iCloud.' : `${Sincro.estado.activa ? '' : 'Tus datos viven solo en este aparato. '} Guarda una copia en Archivos o iCloud cada semana. ${dias === null ? 'Aún no has guardado ninguna.' : dias === 0 ? 'La última es de hoy.' : `La última es de hace ${plural(dias, 'día', 'días')}.`}`}</p></div>${DB.PRUEBA ? '' : '<div class="juntos"><button class="btn" data-a="respaldar">Guardar copia</button>' + (rol() === 'super' ? '<label class="btn">Restaurar<input type="file" id="restaurar" accept=".json,application/json"></label>' : '') + '</div>'}</section>
     ${DB.PRUEBA ? '' : '<section class="ajuste" id="ajuste-version">' + ajusteVersion() + '</section><section class="ajuste"><div><h3>Uso sin internet</h3><p id="sin-red">Comprobando…</p></div></section>'}
     <form id="f-ajustes" class="ajuste"><div><h3>Pedidos y avisos</h3></div><div class="rejilla">
@@ -730,7 +730,7 @@ function pintar() {
   document.body.classList.toggle('sin-menu', !S.iniciada);
   if (!S.iniciada) { $('#menu').innerHTML = ''; return vistaBienvenida(); }
   if (!administra()) { S.vista = 'vender'; S.modo = 'venta'; }
-  pintarMenu(); VISTAS[S.vista](); if (S.vista === 'ajustes' && !DB.PRUEBA) pintarSinRed();
+  pintarMenu(); VISTAS[S.vista](); if (S.vista === 'ajustes' && !DB.PRUEBA) { pintarSinRed(); verAparatos(); }
   $('.ejemplo')?.remove();
   tiraNueva();
   if (S.ejemplo) $('#vista').insertAdjacentHTML('afterbegin', `<p class="ejemplo"><span>${DB.PRUEBA ? 'Versión de prueba: los productos y precios son de ejemplo y nada se guarda.' : 'Estos productos y precios son de ejemplo.'}</span>${DB.PRUEBA || !puede('borrar-todo') ? '' : '<button data-a="borrar-todo">Empezar con los míos</button>'}</p>`);
@@ -773,7 +773,7 @@ const A = {
   empezar: async () => { await kv('iniciada', true); S.iniciada = true; S.vista = 'vender'; pintar(); hojaProducto(''); },
   'ver-ejemplo': async () => { await DB.reemplazarTodo(datosEjemplo()); await cargar(); pintar(); insignia(); },
   confirmado: () => unaVez(async () => { const f = trasConfirmar; trasConfirmar = null; if (f) await f(); }),
-  bloquear: () => Candado.bloquear(), de: v => { S.de = v === '*' ? null : v; pintar1(); }, cuenta: hojaCuenta, 'cuentas-crear': () => Candado.datos?.pin ? hojaCrearCuentas() : Candado.crear(hojaCrearCuentas), 'clave-crear': () => Candado.crear(), 'clave-cambiar': () => Candado.cambiar(), 'clave-quitar': () => Candado.quitar(),
+  bloquear: () => Candado.bloquear(), de: v => { S.de = v === '*' ? null : v; pintar1(); }, cuenta: hojaCuenta, 'cuenta-pausa': pausarCuenta, 'cuentas-crear': () => Candado.datos?.pin ? hojaCrearCuentas() : Candado.crear(hojaCrearCuentas), 'clave-crear': () => Candado.crear(), 'clave-cambiar': () => Candado.cambiar(), 'clave-quitar': () => Candado.quitar(),
   'poner-en': (v, b) => { const c = $('#f-prod').elements[b.dataset.n]; c.value = v; marcarRapidos(c); },
   cerrar: cerrarHoja,
   actualizar: async () => {
@@ -796,11 +796,14 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target;
+  // Quien solo vende no guarda nada que no sea una cantidad de su venta.
+  if (!administra() && f.id !== 'f-cant') return;
   if (f.id === 'f-cant') { const n = leerNumero(f.cant.value); if (!(n >= 0)) return toastEnHoja('Escribe una cantidad, por ejemplo 2.'); cambiarTicket(f.dataset.v, n, true); cerrarHoja(); }
   if (f.id === 'f-contar') guardarConteo(f);
   if (f.id === 'f-prod') guardarProducto(f, e.submitter?.value === 'otro');
   if (f.id === 'f-prov') guardarProv(f);
-  if (f.id === 'f-unir') unirAparato(f);
+  if (f.id === 'f-unir' && puede('sincro-unir')) unirAparato(f);
+  if (f.id === 'f-aparato' && puede('aparato')) guardarAparato(f);
   if (f.id === 'f-cuentas' && puede('cuentas-crear')) crearCuentas(f);
   if (f.id === 'f-cuenta' && puede('cuenta')) guardarCuenta(f);
   if (f.id === 'f-pedir') { const n = f.n.value.trim() ? leerNumero(f.n.value) : 0; if (!(n >= 0)) return toastEnHoja('Escribe una cantidad, por ejemplo 12.'); ponerBorrador(f.dataset.v, n); cerrarHoja(); pintar1(); }
@@ -818,7 +821,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'restaurar' && t.files[0] && puede('restaurar')) { const f = t.files[0]; t.value = ''; restaurar(f); }
-  if (t.id === 'clave-min') { Candado.minutos(Number(t.value)); toast('Ajustes guardados', null, 'bien'); }
+  if (t.id === 'clave-min' && puede('clave-min')) { Candado.minutos(Number(t.value)); toast('Ajustes guardados', null, 'bien'); }
   if (t.id === 'filtro-h') { S.filtroH = t.value; pintarHistorial(); }
   if (t.name === 'foto' && t.files[0]) try { fotoNueva = await leerFoto(t.files[0]); $('#foto').querySelectorAll('img,svg,span').forEach(x => x.remove()); $('#foto').insertAdjacentHTML('afterbegin', `<img src="${fotoNueva}" alt="">`); } catch { toastEnHoja('No se pudo leer esa foto. Prueba con otra.'); }
 });
@@ -828,7 +831,7 @@ document.addEventListener('keydown', e => {
   if (Candado.tecla(e)) return;
   const t = e.target, campo = t.matches?.('input,textarea,select');
   if (t.form?.id === 'f-prod' && e.key === 'Enter' && t.type !== 'radio') { e.preventDefault(); return enterProducto(t); }
-  if (t.id === 'busca' && e.key === 'Enter') { const p = porCodigo(t.value.trim()) || (listaVender().length === 1 && t.value.trim() ? listaVender()[0] : null); if (p) { S.busca = t.value = ''; agregar(p.id); pintarFichas(); } else if (/^\d{6,14}$/.test(t.value.trim())) A.nuevo(t.value.trim()); return; }
+  if (t.id === 'busca' && e.key === 'Enter') { const p = porCodigo(t.value.trim()) || (listaVender().length === 1 && t.value.trim() ? listaVender()[0] : null); if (p) { S.busca = t.value = ''; agregar(p.id); pintarFichas(); } else if (/^\d{6,14}$/.test(t.value.trim())) noRegistrado(t.value.trim()); return; }
   if (hoja.open && $('#teclado')) {
     const k = e.key === 'Backspace' ? 'borrar' : e.key === ',' ? '.' : e.key;
     if (TECLAS.includes(k)) { e.preventDefault(); tecla(k); } else if (k === 'Enter' && !$('#registrar').disabled) { e.preventDefault(); A.registrar(); }
@@ -836,9 +839,10 @@ document.addEventListener('keydown', e => {
   }
   if (campo || hoja.open) return;
   const ahora = performance.now(); if (ahora - ultima > 80) lectura = ''; ultima = ahora;
-  if (e.key === 'Enter' && lectura.length >= 6) { e.preventDefault(); const c = lectura, p = porCodigo(c); lectura = ''; if (S.vista !== 'vender') A.ir('vender'); p ? agregar(p.id) : administra() ? toast('Ese código no está registrado', ['Agregar producto', 'nuevo', c]) : toast('Ese código no está registrado. Avisa al administrador.'); }
+  if (e.key === 'Enter' && lectura.length >= 6) { e.preventDefault(); const c = lectura, p = porCodigo(c); lectura = ''; if (S.vista !== 'vender') A.ir('vender'); p ? agregar(p.id) : noRegistrado(c); }
   else if (e.key.length === 1) lectura += e.key;
 });
+const noRegistrado = c => administra() ? toast('Ese código no está registrado', ['Agregar producto', 'nuevo', c]) : toast('Ese código no está registrado. Avisa al administrador.');
 const porCodigo = c => c && activos().find(p => p.codigo === c);
 
 // Con el teclado abierto la hoja sube para que sus botones no queden tapados.
@@ -862,7 +866,7 @@ function pintarEnPausa() {
   pintar1(); if ($('#fichas')) $('#fichas').scrollTop = y; if (abierto) $('#ticket')?.classList.add('abierto');
 }
 async function llegaronDatos() {
-  const antes = activos().map(p => [p.id, estado(p)]); await cargar(true); S.anual = null; S.iniciada = true; if (S.cuentas.length && !S.yo && !S.ticket.length) Candado.bloquear();
+  const antes = activos().map(p => [p.id, estado(p)]); await cargar(true); S.anual = null; S.iniciada = true; if (S.cuentas.length && (!S.yo || S.fuera) && !S.ticket.length) Candado.bloquear();
   avisarCambios(antes.filter(([id]) => S.productos.get(id)?.activo)); pintarEnPausa();
 }
 const textoSincro = () => {
@@ -877,6 +881,28 @@ function ajusteSincro() {
   if (rol() !== 'super') return Sincro.estado.activa ? `<section class="ajuste"><div><h3>iPad y iPhone iguales</h3><p id="sincro">${esc(textoSincro())}</p></div><button class="btn" data-a="sincro-ya">Sincronizar ahora</button></section>` : '';
   if (!Sincro.estado.activa) return '<section class="ajuste"><div><h3>iPad y iPhone iguales</h3><p>Junta ventas e inventario de tus aparatos cuando hay internet. Empieza en el que ya tiene tus productos.</p></div><div class="juntos"><button class="btn fuerte" data-a="sincro-activar">Activar aquí</button><button class="btn" data-a="sincro-unir">Tengo un código</button></div></section>';
   return `<section class="ajuste"><div><h3>iPad y iPhone iguales</h3><p id="sincro">${esc(textoSincro())}</p></div><div class="juntos"><button class="btn fuerte" data-a="sincro-codigo">Unir otro aparato</button><button class="btn" data-a="sincro-ya">Sincronizar ahora</button><button class="enlace" data-a="sincro-quitar">Separar este aparato</button></div></section>`;
+}
+// Los aparatos unidos, para saber si están al día y poder quitar uno perdido.
+const hace = ms => ms < 90000 ? 'Conectado hace un momento' : ms < 3600000 ? `Conectado hace ${Math.round(ms / 60000)} min` : ms < DIA ? `Conectado hace ${plural(Math.round(ms / 3600000), 'hora', 'horas')}` : `Conectado hace ${plural(Math.round(ms / DIA), 'día', 'días')}`;
+const ajusteAparatos = () => Sincro.disponible && Sincro.estado.activa && rol() === 'super' ? `<section class="ajuste cuentas-l"><div><h3>Aparatos unidos</h3></div><ul id="aparatos">${listaAparatos()}</ul></section>` : '';
+const listaAparatos = () => S.aparatos ? S.aparatos.map(a => `<li><button data-a="aparato" data-v="${esc(a.id)}"><span>${esc(a.nombre)}<small>${a.este ? 'Este aparato' : hace(a.hace)}</small></span>${ico('sigue')}</button></li>`).join('') : '<li class="vacio">Buscando…</li>';
+async function verAparatos() {
+  if (!$('#aparatos')) return;
+  try { S.aparatos = await Sincro.aparatos(); } catch { if (!S.aparatos && $('#aparatos')) $('#aparatos').innerHTML = '<li class="vacio">Se ven cuando hay internet.</li>'; return; }
+  if ($('#aparatos')) $('#aparatos').innerHTML = listaAparatos();
+}
+function hojaAparato(id) {
+  const a = S.aparatos?.find(x => x.id === id); if (!a) return;
+  abrirHoja(a.nombre, `<form id="f-aparato" data-v="${esc(id)}" autocomplete="off"><label class="campo"><span>Nombre</span><input name="nombre" value="${esc(a.nombre)}" maxlength="24"></label><p class="texto">${a.este ? 'Es el que tienes en la mano.' : hace(a.hace) + '.'}</p></form>`, (a.este ? '' : `<button class="btn" data-a="aparato-quitar" data-v="${esc(id)}">Quitar aparato</button>`) + '<button class="btn fuerte" form="f-aparato">Guardar</button>', 'chica');
+}
+const guardarAparato = f => unaVez(async () => {
+  const nombre = f.nombre.value.trim().replace(/\s+/g, ' '); if (!nombre) return toastEnHoja('Falta el nombre.');
+  try { await Sincro.nombrar(f.dataset.v, nombre); cerrarHoja(); verAparatos(); } catch (e) { fallaSincro(e); }
+});
+// Lo llama la sincronización cuando el servidor dice que este aparato ya no pertenece a la tienda.
+async function meRetiraron() {
+  S.ticket = []; clearTimeout(guardaTicket); await DB.reemplazarTodo({}); Candado.olvidarTodo();
+  try { sessionStorage.setItem('leoxxito-retirado', '1'); } catch { } location.reload();
 }
 const fallaSincro = e => { console.warn(e); toastEnHoja(e.message === 'ocupada' ? 'Ya hay una tienda activada. En el otro aparato toca «Unir otro aparato» y usa aquí el código.' : e.servidor ? 'El servicio no respondió bien. Intenta otra vez en un momento.' : 'Hace falta internet para este paso.'); };
 function hojaUnir() {
@@ -906,6 +932,8 @@ Object.assign(A, {
     abrirHoja('Unir otro aparato', '<p class="texto">Preparando el código…</p>', '', 'chica');
     try { const c = await Sincro.codigo(); $('.cuerpo', hoja).innerHTML = `<p class="texto">En el otro aparato abre Leoxxito, toca «Tengo un código» y escribe:</p><p class="codigo-unir">${c.slice(0, 4)} ${c.slice(4)}</p><p class="texto">Sirve una sola vez y vence en 10 minutos. No lo compartas con nadie más.</p>`; } catch (e) { fallaSincro(e); }
   }),
+  aparato: hojaAparato,
+  'aparato-quitar': v => { const a = S.aparatos.find(x => x.id === v); confirmar(`¿Quitar ${a.nombre}?`, 'Dejará de recibir tus datos desde ahora. La próxima vez que abra la app con internet, se borrará de él toda la información de la tienda, también las ventas que no haya enviado.', 'Quitar', async () => { try { await Sincro.quitar(v); cerrarHoja(); S.aparatos = null; pintar(); toast(`${a.nombre} ya no está unido`, null, 'bien'); } catch (e) { fallaSincro(e); } }); },
   'sincro-unir': hojaUnir, 'sincro-ya': () => { Sincro.sincronizar(); pintarSincro(); },
   'sincro-quitar': () => confirmar('¿Separar este aparato?', 'Conserva sus datos, pero ya no recibirá ni enviará ventas. Para volver a unirlo hará falta un código del otro aparato.', 'Separar', async () => { await Sincro.desunir(); cerrarHoja(); pintar(); }),
 });
@@ -921,7 +949,7 @@ document.addEventListener('visibilitychange', () => {
   try {
     Candado.iniciar();
     await DB.abrir(async () => { await cargar(); if (!hoja.open) pintar(); });
-    if (!DB.PRUEBA) Sincro.iniciar({ alRecibir: llegaronDatos, alCambiar: pintarSincro }).catch(e => console.warn(e));
+    if (!DB.PRUEBA) Sincro.iniciar({ alRecibir: llegaronDatos, alRetirar: meRetiraron, alCambiar: pintarSincro }).catch(e => console.warn(e));
     if (DB.PRUEBA) await DB.reemplazarTodo(datosEjemplo());
     await cargar(); S.lista = true; pintar(); if (S.cuentas.length && !S.yo) Candado.bloquear();
     if (DB.PRUEBA) return;
@@ -935,6 +963,7 @@ document.addEventListener('visibilitychange', () => {
       ofrecer(); r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', ofrecer));
       // La app puede quedarse abierta días: al volver a ella se busca si hay algo nuevo, como mucho una vez por hora.
       let buscada = Date.now(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - buscada > 3600000) { buscada = Date.now(); r.update().catch(() => {}); } });
+      if (sessionStorage.getItem('leoxxito-retirado')) { sessionStorage.removeItem('leoxxito-retirado'); toast('Este aparato se quitó de la tienda y sus datos se borraron'); }
       if (sessionStorage.getItem('leoxxito-estrena')) { sessionStorage.removeItem('leoxxito-estrena'); toast('Listo, ya tienes la versión nueva', null, 'bien'); }
     }
     if (S.iniciada && !Candado.datos && !S.cuentas.length && !localStorage.getItem('leoxxito-clave-aviso')) { localStorage.setItem('leoxxito-clave-aviso', '1'); toast('Ya puedes ponerle contraseña a la app', ['Crear', 'clave-crear']); }
