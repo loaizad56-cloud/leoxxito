@@ -76,8 +76,18 @@ const R = path.join(__dirname, '..'), T = { html: 'text/html', js: 'text/javascr
   // se cierra y se vuelve a abrir: sigue unido
   await B.reload(); await B.waitForSelector('#menu button'); await vender(B, 'Mazapan'); await B.waitForFunction(() => Sincro.estado.activa); await iguales('al reabrir');
 
+  // cuentas: se crean en un aparato y el otro las pide enseguida; cada venta lleva su nombre en los dos
+  const tec = async (p, t) => { for (const k of t) await p.click(`#candado [data-c="${k}"]`); };
+  await A.evaluate(() => A.ir('ajustes')); await A.click('[data-a=cuentas-crear]'); await tec(A, '7305'); await A.waitForSelector('h2:text("Escríbela otra vez")'); await tec(A, '7305'); await A.click('button:text("Ya lo apunté")');
+  for (const [k, n] of [['admin', '2468'], ['v1', '1357'], ['v2', '8642']]) await A.fill(`[name=n-${k}]`, n); await A.click('footer .fuerte'); await A.waitForSelector('.cuentas-l');
+  await sinc(); await B.waitForSelector('.elegir-cuenta button:has-text("Precas")'); await B.screenshot({ path: __dirname + '/s-cuentas-i.png' }); await B.click('.elegir-cuenta button:has-text("Precas")'); await tec(B, '8642'); await B.waitForFunction(() => !document.querySelector('#candado').open);
+  await vender(B, 'Takis'); await B.evaluate(() => Sincro.sincronizar()); d = await iguales('con cuentas'); assert.deepEqual(await A.evaluate(() => [S.ventas.at(-1).quien, S.ventas.at(-1).nomQuien]), ['v2', 'Precas']);
+  // un cambio de números hecho en el iPad vale en el iPhone
+  await A.evaluate(() => A.ir('ajustes')); await A.click('[data-a=cuenta][data-v=v2]'); await A.fill('[name=n-nuevo]', '9517'); await A.click('footer .fuerte'); await A.waitForSelector('#hoja', { state: 'hidden' }); await sinc();
+  await B.evaluate(() => A.bloquear()); await B.click('.elegir-cuenta button:has-text("Precas")'); await tec(B, '8642'); await B.waitForSelector('#c-sub.mal'); await tec(B, '9517'); await B.waitForFunction(() => !document.querySelector('#candado').open);
+
   // lo que pasó por internet no dice nada legible, y nadie lee las tablas por fuera
-  assert.doesNotMatch(visto, /Coca|Mazapan|Takis|Barcel|precio|total/); await pg.exec('set role anon'); await assert.rejects(pg.query('select * from privado.registros')); await assert.rejects(pg.query("select public.bajar(repeat('a',64),0)")); await assert.rejects(pg.query("select public.crear_tienda(repeat('a',64))"), /ocupada/); await pg.exec('reset role');
+  assert.doesNotMatch(visto, /Coca|Mazapan|Takis|Barcel|precio|total|Precas|"pin"/); await pg.exec('set role anon'); await assert.rejects(pg.query('select * from privado.registros')); await assert.rejects(pg.query("select public.bajar(repeat('a',64),0)")); await assert.rejects(pg.query("select public.crear_tienda(repeat('a',64))"), /ocupada/); await pg.exec('reset role');
   // adivinar códigos se frena
   for (let i = 0; i < 25; i++) await pg.query("select public.tomar_enlace('x" + i + "')"); assert.equal((await pg.query("select public.tomar_enlace('y') r")).rows[0].r, 'espera');
   // separar y restaurar dejan de enviar

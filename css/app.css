@@ -32,6 +32,14 @@ input[type=search]::-webkit-search-decoration{appearance:none}
 .tira-nueva+.vender,.tira-nueva+.pagina{padding-top:12px}.ejemplo+.tira-nueva{margin-top:6px}
 .girando .ico{animation:girar .9s linear infinite}.girando b{opacity:.55}@keyframes girar{to{transform:rotate(1turn)}}
 
+/* cuentas */
+.avatar{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c);color:#1a1620;font-weight:600;font-size:16px;line-height:1;flex:none}#menu .hueco{flex:1}
+.elegir-cuenta{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:6px}.elegir-cuenta button{display:grid;justify-items:center;align-content:center;gap:12px;min-height:148px;padding:16px 10px;border-radius:24px;background:var(--panel);text-align:center;font-weight:500;font-size:17px;line-height:1.2}.elegir-cuenta button:active{background:var(--suave)}.elegir-cuenta .avatar{width:58px;height:58px;font-size:28px}
+.cuentas-l{flex-wrap:wrap}.cuentas-l ul{width:100%}.cuentas-l li+li{border-top:1px solid var(--linea)}.cuentas-l li button{display:flex;align-items:center;gap:14px;width:100%;min-height:62px}.cuentas-l .avatar{width:40px;height:40px;font-size:19px}.cuentas-l span{flex:1;font-size:17px;font-weight:500}.cuentas-l small{display:block}.cuentas-l .ico{color:var(--gris)}
+.cuenta-nueva{border:0;padding:0;margin:18px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:12px}.cuenta-nueva legend{display:flex;align-items:center;gap:10px;padding:0 0 10px;font-weight:600}
+.quienes{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:14px;flex:none}.quienes button{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:14px;background:var(--panel);color:var(--gris);white-space:nowrap;flex:none}.quienes i{width:10px;height:10px;border-radius:50%}.quienes [aria-pressed=true]{background:var(--tinta);color:var(--fondo);font-weight:500}
+.quien strong{font-size:18px}.ticket header h2{flex:1;font-size:20px;font-weight:600;padding-left:4px}
+
 #vista{overflow-y:auto;-webkit-overflow-scrolling:touch;height:100dvh;display:flex;flex-direction:column}
 #vista>:last-child{flex:1}
 .ejemplo{display:flex;flex-wrap:wrap;gap:0 14px;justify-content:center;align-items:center;padding:calc(var(--sa) + 2px) 16px 2px;color:var(--gris);font-size:14px;flex:none}
@@ -210,7 +218,7 @@ pre{white-space:pre-wrap;font:inherit;background:var(--suave);border-radius:var(
 /* iPhone o pantalla dividida */
 @media(max-width:680px){
 body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}#vista{height:auto;grid-row:1}
-#menu{grid-row:2;flex-direction:row;width:100%;background:var(--panel);padding:6px calc(var(--sr) + 6px) max(6px,calc(var(--sb) - 6px)) calc(var(--sl) + 6px);gap:0;overflow:visible}#menu .marca,#menu .cerrojo{display:none}#menu button{flex:1 1 0;font-size:11px;letter-spacing:-.02em;min-height:54px;padding:5px 0;border-radius:15px}#menu .campana{margin:0}#menu b{top:1px;right:4px}
+#menu{grid-row:2;flex-direction:row;width:100%;background:var(--panel);padding:6px calc(var(--sr) + 6px) max(6px,calc(var(--sb) - 6px)) calc(var(--sl) + 6px);gap:0;overflow:visible}#menu .marca,#menu .cerrojo,#menu .hueco{display:none}#menu .hueco~.cerrojo{display:grid}#menu .avatar{width:24px;height:24px;font-size:13px}#menu button{flex:1 1 0;font-size:11px;letter-spacing:-.02em;min-height:54px;padding:5px 0;border-radius:15px}#menu .campana{margin:0}#menu b{top:1px;right:4px}
 .sin-menu{grid-template-rows:1fr}.ejemplo{font-size:13.5px}
 .vender{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:0;padding:calc(var(--sa) + 10px) calc(var(--sr) + 12px) 0 calc(var(--sl) + 12px)}.catalogo{gap:10px}.cats{flex-wrap:nowrap;margin-inline:-12px;padding-inline:12px}.cats button{height:46px;padding:0 16px}.fichas{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:126px;padding-bottom:10px}.ficha .dib{width:78px;height:78px}.hoy strong{font-size:20px}
 .ticket{display:none;position:fixed;inset:0;z-index:10;border-radius:0;margin:0;padding:var(--sa) 0 var(--sb)}.ticket.hecha{padding:calc(var(--sa) + 18px) 16px calc(var(--sb) + 16px)}.ticket.abierto{display:flex}.ticket .solo-chico{display:grid}.paso button{width:46px;height:46px}.ticket li{padding-inline:18px}.billetes button{min-height:60px;flex-direction:row;justify-content:space-between}.pagos button{min-height:50px}.otros button{font-size:15.5px}

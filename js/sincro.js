@@ -39,6 +39,8 @@ const Sincro = (() => {
     window.addEventListener('online', () => { fallos = 0; sincronizar(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { fallos = 0; sincronizar(); } });
     const c = await DB.conf(); if (!c) return;
+    // Desde la versión 8 también viajan las cuentas: se vuelve a leer todo una vez, por si otro aparato las mandó cuando este aún no las entendía.
+    if (c.esquema !== 2) { c.turno = 0; c.esquema = 2; await DB.guardarConf({ turno: 0, esquema: 2 }); }
     await usar(c); estado.ultima = c.ultima || 0; estado.pendientes = await DB.pendientes(); alCambiar(); sincronizar();
   }
   const programar = () => { clearTimeout(reloj); if (conf) reloj = setTimeout(sincronizar, fallos ? Math.min(300000, 15000 * 2 ** fallos) : 20000); };
@@ -78,7 +80,7 @@ const Sincro = (() => {
   async function activar() {
     const secreto = aHex(crypto.getRandomValues(new Uint8Array(32))), d = await derivar(secreto, 'leoxxito-tienda');
     await rpc('crear_tienda', { p_llave: d.id });
-    const c = { secreto, turno: 0 }; await DB.encolarTodo(c); await usar(c); alCambiar(); await sincronizar();
+    const c = { secreto, turno: 0, esquema: 2 }; await DB.encolarTodo(c); await usar(c); alCambiar(); await sincronizar();
   }
   async function codigo() {
     const n = crypto.getRandomValues(new Uint32Array(2)), c = String((n[0] * 4294967296 + n[1]) % 100000000 | 0).replace('-', '').padStart(8, '0').slice(-8), d = await derivar(c, 'leoxxito-enlace');
@@ -90,7 +92,7 @@ const Sincro = (() => {
     const d = await derivar(c, 'leoxxito-enlace'), r = await rpc('tomar_enlace', { p_id: d.id });
     if (r === 'espera' || !r) return r || '';
     const { secreto } = await descifrar(d.aes, r);
-    await DB.reemplazarTodo({ kv: [{ id: 'iniciada', v: true }] }, { secreto, turno: 0 }); await usar({ secreto, turno: 0 });
+    await DB.reemplazarTodo({ kv: [{ id: 'iniciada', v: true }] }, { secreto, turno: 0, esquema: 2 }); await usar({ secreto, turno: 0, esquema: 2 });
     await sincronizar(); return 'listo';
   }
   async function desunir() { conf = null; clearTimeout(reloj); Object.assign(estado, { activa: false, pendientes: 0, error: '' }); await corriendo; await DB.olvidarConf(); alCambiar(); }

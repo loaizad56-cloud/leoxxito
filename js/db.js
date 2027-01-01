@@ -4,7 +4,7 @@ const DB = (() => {
   const PRUEBA = !!window.LEOXXITO_PRUEBA;
   const mem = Object.fromEntries(TABLAS.map(t => [t, new Map()]));
   // Lo que se comparte entre aparatos. El ticket a medias, los avisos vistos y la contraseña son de cada uno.
-  const COMPARTIDAS = ['productos', 'proveedores', 'ventas', 'movs', 'fotos', 'kv'], KV = ['cats', 'ajustes', 'borrador'];
+  const COMPARTIDAS = ['productos', 'proveedores', 'ventas', 'movs', 'fotos', 'kv'], KV = ['cats', 'ajustes', 'borrador', 'cuentas'];
   const seComparte = (t, id) => COMPARTIDAS.includes(t) && (t !== 'kv' || KV.includes(id));
   let db, canal, alCambiar = () => {};
   const api = { rev: 0, alEncolar: () => {} };

@@ -18,3 +18,6 @@ Se crea en la app, en Ajustes. No está en este código ni en las copias: solo q
 
 ## Sincronizar varios aparatos
 Cada aparato guarda todo y vende sin internet. Al haber conexión se igualan. Todo viaja cifrado de aparato a aparato: el servidor (`servidor/supabase.sql`) no puede leerlo y la llave nunca está en este código.
+
+## Cuentas
+Super administrador (todo), administrador (inventario, precios, pedidos y estadísticas) y dos que solo venden. Se crean en Ajustes y están en `js/cuentas.js`. Sus números no están en este código ni en las copias. Como la contraseña, son una puerta y no un cifrado. Prueba: `node pruebas/cuentas.js`.
