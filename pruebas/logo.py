@@ -24,7 +24,7 @@ logo=('<svg class="logo" viewBox="10 30 600 360" role="img" aria-label="Leoxxito
       f'<g transform="translate(160 2) scale(1.5)">{leon}</g><rect x="14" y="222" width="592" height="164" rx="34" fill="{ROJO}" stroke="{NOCHE}" stroke-width="8"/>'
       f'{letras("leoxxito",310,346,124,510)}{garra(118,222,NOCHE)}{garra(502,222,NOCHE)}</svg>')
 icono=('<svg class="leon" viewBox="0 0 200 200" aria-hidden="true">'
-       f'<g transform="translate(20 11) scale(.8)">{leon}</g><path fill="{ROJO}" d="M0 128H200V200H0Z"/>{letras("xx",100,187,91,106)}'
+       f'<g transform="translate(20 11) scale(.8)">{leon}</g><path fill="{ROJO}" d="M0 128H200V200H0Z"/>{letras("CVL",100,184,62,112)}'
        f'<g transform="translate(-4 47) scale(.64)">{garra(48,128,ROJO)}{garra(277,128,ROJO)}</g></svg>')
 open(R+'/js/logo.js','w').write("// Generado por pruebas/logo.py. No editar a mano.\nconst LOGO = `"+logo+"`;\nconst LEON = `"+icono+"`;\nif (typeof module !== 'undefined') module.exports = { LOGO, LEON };\n")
 print(len(logo),len(icono))
