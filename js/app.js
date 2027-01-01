@@ -563,19 +563,19 @@ const textoLista = (k, ls) => `Pedido Leoxxito${k ? ' para ' + nomProv(k) : ''}\
 function recortar(x, t, ancho) { if (x.measureText(t).width <= ancho) return t; while (t && x.measureText(t + '…').width > ancho) t = t.slice(0, -1); return t.trimEnd() + '…'; }
 async function dibujarLista(k, ls) {
   await Promise.all(['500 34px Outfit', '800 60px Outfit'].map(f => document.fonts.load(f)));
-  const logo = new Image(); logo.src = 'data:image/svg+xml,' + encodeURIComponent(LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="868" height="197" color="#fff" ')); await logo.decode().catch(() => {});
+  const logo = new Image(); logo.src = 'data:image/svg+xml,' + encodeURIComponent(LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" ')); await logo.decode().catch(() => {});
   const hojas = Math.ceil(ls.length / POR_HOJA), W = 1080, M = 64, ALTO = 84, CAB = 260, fecha = fFecha.format(Date.now()), r = [];
   for (let h = 0; h < hojas; h++) {
     const fs = ls.slice(h * POR_HOJA, (h + 1) * POR_HOJA), c = document.createElement('canvas'), x = c.getContext('2d');
     c.width = W; c.height = CAB + 40 + fs.length * ALTO + 110;
-    x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height); x.fillStyle = '#cf0068'; x.fillRect(0, 0, W, CAB);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height); x.fillStyle = '#121016'; x.fillRect(0, 0, W, CAB);
     x.fillStyle = '#fff'; x.font = '800 68px Outfit, sans-serif'; x.fillText(recortar(x, k ? nomProv(k) : 'Lista de pedido', W - M * 2 - 340), M, 128);
-    if (logo.naturalWidth) x.drawImage(logo, W - M - 300, 66, 300, 68);
+    if (logo.naturalWidth) x.drawImage(logo, W - M - 270, 22, 270, 162);
     x.fillStyle = '#fff'; x.font = '500 34px Outfit, sans-serif'; x.fillText(`Pedido del ${fecha}`, M, 188); if (hojas > 1) { x.textAlign = 'right'; x.fillText(`Hoja ${h + 1} de ${hojas}`, W - M, 188); x.textAlign = 'left'; }
     fs.forEach(({ p, n }, i) => {
       const y = CAB + 40 + i * ALTO, q = cant(n, p.unidad), cj = cajasDe(p, n);
       if (i % 2) { x.fillStyle = '#f6f7f8'; x.fillRect(0, y, W, ALTO); }
-      x.fillStyle = '#cf0068'; x.font = '800 44px Outfit, sans-serif'; x.textAlign = 'right'; x.fillText(q, M + 150, y + 57); x.textAlign = 'left';
+      x.fillStyle = '#d0142f'; x.font = '800 44px Outfit, sans-serif'; x.textAlign = 'right'; x.fillText(q, M + 150, y + 57); x.textAlign = 'left';
       let ancho = W - M * 2 - 190; if (cj) { x.fillStyle = '#5f626b'; x.font = '500 30px Outfit, sans-serif'; x.textAlign = 'right'; x.fillText(cj, W - M, y + 54); ancho -= x.measureText(cj).width + 24; x.textAlign = 'left'; }
       x.fillStyle = '#17181c'; x.font = '600 38px Outfit, sans-serif'; x.fillText(recortar(x, p.nombre, ancho), M + 190, y + 55);
     });
