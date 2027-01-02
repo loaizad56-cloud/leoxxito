@@ -39,10 +39,16 @@ const R = path.join(__dirname, '..'), T = { html: 'text/html', js: 'text/javascr
   await A.click('[data-a=empezar]'); await A.click('[data-a=cerrar]'); await crear(A, 'Coca', '20', '50'); await crear(A, 'Mazapan', '7', '30'); await vender(A, 'Coca', 2);
   await A.evaluate(() => A.ir('ajustes')); await A.click('[data-a=sincro-activar]'); await A.click('[data-a=sincro-activar-ya]'); await A.waitForSelector('[data-a=sincro-codigo]');
   await A.click('[data-a=sincro-codigo]'); const cod = (await A.innerText('.codigo-unir')).replace(/\D/g, ''); assert.equal(cod.length, 8); await A.screenshot({ path: __dirname + '/s-sincro-codigo.png' }); await A.click('[data-a=cerrar]');
+  // un aparato con registros propios no se puede unir ni insistiendo: los conserva. Con datos de ejemplo, sí.
+  { const [cc, C] = await aparato(1180, 820); await C.click('[data-a=empezar]'); await C.click('[data-a=cerrar]'); await C.evaluate(() => A.ir('ajustes')); await C.click('[data-a=sincro-activar]'); await C.waitForSelector('.toast:has-text("que tiene tus productos")'); await crear(C, 'Chicles', '5', '9'); await vender(C, 'Chicles'); const suyo = await foto(C);
+    await C.evaluate(() => A.ir('ajustes')); await C.click('[data-a=sincro-unir]'); await C.waitForSelector('text=Tus registros se quedan aquí'); assert.equal(await C.locator('#f-unir').count(), 0); await C.screenshot({ path: __dirname + '/s-no-se-une.png' });
+    await C.evaluate(c => { const f = document.createElement('form'); f.innerHTML = '<input name="codigo" value="' + c + '">'; return unirAparato(f); }, cod); assert.equal(await foto(C), suyo); assert(!await C.evaluate(() => DB.conf()));
+    await C.click('[data-a=cerrar]'); await C.click('[data-a=sincro-activar]'); await C.click('[data-a=sincro-activar-ya]'); await C.waitForSelector('.error:has-text("Separar este aparato")'); assert.equal(await foto(C), suyo); await cc.close(); }
+  const delIpad = await foto(A); await B.click('[data-a=ver-ejemplo]'); await B.waitForSelector('.ficha'); await B.evaluate(() => A.ir('ajustes'));
   // código equivocado, luego el bueno, que solo sirve una vez
   await B.click('[data-a=sincro-unir]'); await B.fill('[name=codigo]', '00000000'); await B.click('footer .fuerte'); await B.waitForSelector('.error'); await B.fill('[name=codigo]', cod.slice(0, 4) + ' ' + cod.slice(4)); await B.screenshot({ path: __dirname + '/s-sincro-unir.png' }); await B.click('footer .fuerte'); await B.waitForSelector('.ficha:has-text("Coca")');
   assert.equal(await B.evaluate(c => Sincro.unir(c), cod).catch(e => e.message), '');
-  assert.equal(await stock(B, 'Coca'), 48); await iguales('al unir');
+  assert.equal(await stock(B, 'Coca'), 48); await iguales('al unir'); assert.equal(await foto(A), delIpad, 'unir el teléfono no toca nada del iPad');
 
   // los dos venden sin internet, el mismo producto, y uno cambia el precio mientras
   await ca.setOffline(true); await cb.setOffline(true);

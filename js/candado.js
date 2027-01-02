@@ -104,10 +104,11 @@ const Candado = (() => {
         if (a !== b) return 'No coincide con la primera.';
         const azar = crypto.getRandomValues(new Uint32Array(2)), rec = String(azar[0] % 10 ** RECUPERA).padStart(RECUPERA, '0'), sal = uid();
         const [pin, hrec] = await Promise.all([huella(a, sal), huella(rec, sal)]);
-        if (dueño()) { await guardarCuentas(S.cuentas.map(c => c.rol === 'super' ? { ...c, sal, pin, rec: hrec, largo: NUEVA } : c)); guardar({ minutos: leer()?.minutos || 15 }); S.yo = dueño().id; }
+        let cambia = false;
+        if (dueño()) { await guardarCuentas(S.cuentas.map(c => c.rol === 'super' ? { ...c, sal, pin, rec: hrec, largo: NUEVA } : c)); guardar({ minutos: leer()?.minutos || 15 }); cambia = S.yo !== dueño().id; S.yo = dueño().id; }
         else guardar({ sal, pin, rec: hrec, largo: NUEVA, minutos: leer()?.minutos || 15 });
         mostrar({ clase: 'codigo', titulo: rec.slice(0, 3) + ' ' + rec.slice(3), sub: 'Guárdalo fuera de este aparato: en un papel o en tu correo. Es lo único que te deja entrar si olvidas la contraseña. No se vuelve a mostrar.',
-          botones: [['Ya lo apunté', () => { cerrar(); pintar(); if (typeof sigue === 'function') sigue(); else toast('Contraseña lista', null, 'bien'); }], ['Mandarlo a mi correo', () => { location.href = 'mailto:?subject=' + encodeURIComponent('Código de recuperación de Leoxxito') + '&body=' + encodeURIComponent(`Código: ${rec.slice(0, 3)} ${rec.slice(3)}\n\nSirve para entrar a Leoxxito si olvido mi contraseña. No compartir.`); }]] });
+          botones: [['Ya lo apunté', () => { cerrar(); if (cambia) cambioDeCuenta(); pintar(); if (typeof sigue === 'function') sigue(); else toast('Contraseña lista', null, 'bien'); }], ['Mandarlo a mi correo', () => { location.href = 'mailto:?subject=' + encodeURIComponent('Código de recuperación de Leoxxito') + '&body=' + encodeURIComponent(`Código: ${rec.slice(0, 3)} ${rec.slice(3)}\n\nSirve para entrar a Leoxxito si olvido mi contraseña. No compartir.`); }]] });
       } });
     } });
   }

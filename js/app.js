@@ -166,10 +166,10 @@ function pintarMenu() {
   const bajos = porAgotarse().length;
   const b = (id, t, n = 0) => `<button data-a="ir" data-v="${id}" ${S.vista === id ? 'aria-current="page"' : ''}>${ico(id)}<span>${t}</span>${n ? `<b aria-label="${n} pendientes">${n}</b>` : ''}</button>`;
   const nueva = S.nueva ? `<button class="nueva" data-a="actualizar" aria-label="Actualizar la app">${ico('renovar')}<span>Actualizar</span></button>` : '';
-  const salir = S.cuentas.length ? `<button class="cerrojo salir" data-a="bloquear" aria-label="Salir de ${esc(yo()?.nombre || 'la cuenta')}">${yo() ? cara(yo()) : ico('salir')}<span>Salir</span></button>` : '';
+  const salir = S.cuentas.length ? `<button class="cerrojo salir${rol() === 'super' ? '' : ' sola'}" data-a="bloquear" aria-label="Salir de ${esc(yo()?.nombre || 'la cuenta')}">${yo() ? cara(yo()) : ico('salir')}<span>Salir</span></button>` : '';
   if (!administra()) { $('#menu').innerHTML = `<div class="marca"><i>${LEON}</i>${LOGO}</div>${b('vender', 'Vender')}<div class="hueco"></div>${nueva}${salir}`; return; }
   $('#menu').innerHTML = `<div class="marca"><i>${LEON}</i>${LOGO}</div>${b('vender', 'Vender')}${b('ventas', 'Ventas')}${b('inventario', 'Inventario')}${b('pedidos', 'Pedidos')}${b('padres', 'Padres')}
-    ${nueva}<button class="campana" data-a="avisos">${ico('campana')}<span>Avisos</span>${bajos ? `<b class="alerta" aria-label="${bajos} productos por surtir">${bajos}</b>` : ''}</button>${b('ajustes', 'Ajustes')}${salir || Candado.datos?.pin ? salir || `<button class="cerrojo" data-a="bloquear">${ico('candado')}<span>Bloquear</span></button>` : ''}`;
+    ${nueva}<button class="campana" data-a="avisos">${ico('campana')}<span>Avisos</span>${bajos ? `<b class="alerta" aria-label="${bajos} productos por surtir">${bajos}</b>` : ''}</button>${rol() === 'super' ? b('ajustes', 'Ajustes') : ''}${salir || Candado.datos?.pin ? salir || `<button class="cerrojo" data-a="bloquear">${ico('candado')}<span>Bloquear</span></button>` : ''}`;
 }
 
 /* ---------- vender ---------- */
@@ -664,12 +664,12 @@ function vistaAjustes() {
   $('#vista').innerHTML = `<div class="pagina angosta"><header class="titulo"><h1>Ajustes</h1></header>
     ${ajusteCuentas()}${DB.PRUEBA ? '' : ajusteSincro() + ajusteAparatos() + ajusteClave()}
     <section class="ajuste"><div><h3>Notificaciones</h3><p>${{ granted: 'Activadas. Te avisan en el momento en que un producto llega a su mínimo, y una vez al día al abrir la app.', denied: 'Están bloqueadas. Actívalas en Ajustes del dispositivo, Notificaciones, Leoxxito.', default: 'Te avisan en el momento en que un producto se está acabando.', no: 'Funcionan cuando la app está instalada en la pantalla de inicio.' }[n]}</p></div>${n === 'default' ? '<button class="btn" data-a="notificaciones">Activar</button>' : ''}</section>
-    <section class="ajuste"><div><h3>Copia de seguridad</h3><p>${DB.PRUEBA ? 'En la versión de prueba no se guarda nada. En la app instalada podrás guardar una copia en Archivos o iCloud.' : `${Sincro.estado.activa ? '' : 'Tus datos viven solo en este aparato. '} Guarda una copia en Archivos o iCloud cada semana. ${dias === null ? 'Aún no has guardado ninguna.' : dias === 0 ? 'La última es de hoy.' : `La última es de hace ${plural(dias, 'día', 'días')}.`}`}</p></div>${DB.PRUEBA ? '' : '<div class="juntos"><button class="btn" data-a="respaldar">Guardar copia</button>' + (rol() === 'super' ? '<label class="btn">Restaurar<input type="file" id="restaurar" accept=".json,application/json"></label>' : '') + '</div>'}</section>
+    <section class="ajuste"><div><h3>Copia de seguridad</h3><p>${DB.PRUEBA ? 'En la versión de prueba no se guarda nada. En la app instalada podrás guardar una copia en Archivos o iCloud.' : `${Sincro.estado.activa ? '' : 'Tus datos viven solo en este aparato. '} Guarda una copia en Archivos o iCloud cada semana. ${dias === null ? 'Aún no has guardado ninguna.' : dias === 0 ? 'La última es de hoy.' : `La última es de hace ${plural(dias, 'día', 'días')}.`}`}</p></div>${DB.PRUEBA ? '' : '<div class="juntos"><button class="btn" data-a="respaldar">Guardar copia</button><label class="btn">Restaurar<input type="file" id="restaurar" accept=".json,application/json"></label></div>'}</section>
     ${DB.PRUEBA ? '' : '<section class="ajuste" id="ajuste-version">' + ajusteVersion() + '</section><section class="ajuste"><div><h3>Uso sin internet</h3><p id="sin-red">Comprobando…</p></div></section>'}
     <form id="f-ajustes" class="ajuste"><div><h3>Pedidos y avisos</h3></div><div class="rejilla">
       <label class="campo"><span>Cada pedido debe alcanzar para (días)</span><input name="cubrir" inputmode="numeric" value="${S.aj.cubrir}"></label><label class="campo"><span>Avisarme si alcanza para menos de (días)</span><input name="aviso" inputmode="numeric" value="${S.aj.aviso}"></label>
       <label class="campo"><span>Moneda</span><select name="moneda">${['MXN', 'USD', 'EUR', 'COP', 'GTQ', 'PEN', 'ARS', 'CLP'].map(m => `<option ${m === S.aj.moneda ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div><button class="btn">Guardar ajustes</button></form>
-    ${rol() === 'super' ? '<section class="ajuste"><div><h3>Empezar de cero</h3><p>Borra productos, ventas y pedidos de este aparato.</p></div><button class="btn" data-a="borrar-todo">Borrar todo</button></section>' : ''}</div>`;
+    <section class="ajuste"><div><h3>Empezar de cero</h3><p>Borra productos, ventas y pedidos de este aparato.</p></div><button class="btn" data-a="borrar-todo">Borrar todo</button></section></div>`;
 }
 const ajusteVersion = () => S.nueva ? '<div><h3>Hay una versión nueva</h3><p>Tarda unos segundos y conserva tus productos y ventas.</p></div><button class="btn fuerte" data-a="actualizar">' + ico('renovar') + '<span>Actualizar</span></button>'
   : '<div><h3>Actualizaciones</h3><p id="version">Cuando haya una versión nueva verás un botón para instalarla.</p></div><button class="btn" data-a="buscar-version">Buscar ahora</button>';
@@ -723,13 +723,16 @@ function hayVersionNueva() {
 // Al entrar otra cuenta no queda abierto nada de la anterior. La venta a medias sí: es la que está sobre el mostrador.
 function cambioDeCuenta() {
   cerrarHoja(); document.querySelectorAll('.toast').forEach(t => t.remove());
-  Object.assign(S, { vista: 'vender', modo: 'venta', hecha: null, busca: '', cat: '', de: null }); if (S.lista) pintar();
+  // En el teléfono el super administrador viene a enterarse, no a vender: empieza en las ventas.
+  Object.assign(S, { vista: inicio(), modo: 'venta', hecha: null, busca: '', cat: '', de: null }); if (S.lista) pintar();
 }
+const inicio = () => S.cuentas.length && rol() === 'super' && matchMedia('(max-width: 600px)').matches ? 'ventas' : 'vender';
 const VISTAS = { vender: vistaVender, ventas: vistaVentas, padres: vistaPadres, inventario: vistaInventario, pedidos: vistaPedidos, ajustes: vistaAjustes };
 function pintar() {
   document.body.classList.toggle('sin-menu', !S.iniciada);
   if (!S.iniciada) { $('#menu').innerHTML = ''; return vistaBienvenida(); }
   if (!administra()) { S.vista = 'vender'; S.modo = 'venta'; }
+  if (S.vista === 'ajustes' && rol() !== 'super') S.vista = 'vender';
   pintarMenu(); VISTAS[S.vista](); if (S.vista === 'ajustes' && !DB.PRUEBA) { pintarSinRed(); verAparatos(); }
   $('.ejemplo')?.remove();
   tiraNueva();
@@ -807,7 +810,7 @@ document.addEventListener('submit', e => {
   if (f.id === 'f-cuentas' && puede('cuentas-crear')) crearCuentas(f);
   if (f.id === 'f-cuenta' && puede('cuenta')) guardarCuenta(f);
   if (f.id === 'f-pedir') { const n = f.n.value.trim() ? leerNumero(f.n.value) : 0; if (!(n >= 0)) return toastEnHoja('Escribe una cantidad, por ejemplo 12.'); ponerBorrador(f.dataset.v, n); cerrarHoja(); pintar1(); }
-  if (f.id === 'f-ajustes') unaVez(async () => { const c = Math.round(leerNumero(f.cubrir.value)), a = Math.round(leerNumero(f.aviso.value)); if (!(c >= 1 && c <= 60) || !(a >= 0 && a <= 30)) return toast('Usa entre 1 y 60 días para pedidos y entre 0 y 30 para avisos.', null, 'mal'); S.aj = { ...S.aj, cubrir: c, aviso: a, moneda: f.moneda.value }; await kv('ajustes', S.aj); prepararFormato(); pintar(); insignia(); toast('Ajustes guardados', null, 'bien'); });
+  if (f.id === 'f-ajustes' && puede('ajustes')) unaVez(async () => { const c = Math.round(leerNumero(f.cubrir.value)), a = Math.round(leerNumero(f.aviso.value)); if (!(c >= 1 && c <= 60) || !(a >= 0 && a <= 30)) return toast('Usa entre 1 y 60 días para pedidos y entre 0 y 30 para avisos.', null, 'mal'); S.aj = { ...S.aj, cubrir: c, aviso: a, moneda: f.moneda.value }; await kv('ajustes', S.aj); prepararFormato(); pintar(); insignia(); toast('Ajustes guardados', null, 'bien'); });
 });
 document.addEventListener('input', e => {
   const t = e.target;
@@ -878,13 +881,12 @@ const textoSincro = () => {
 function pintarSincro() { const e = $('#sincro'); if (e) e.textContent = textoSincro(); }
 function ajusteSincro() {
   if (!Sincro.disponible) return '';
-  if (rol() !== 'super') return Sincro.estado.activa ? `<section class="ajuste"><div><h3>iPad y iPhone iguales</h3><p id="sincro">${esc(textoSincro())}</p></div><button class="btn" data-a="sincro-ya">Sincronizar ahora</button></section>` : '';
   if (!Sincro.estado.activa) return '<section class="ajuste"><div><h3>iPad y iPhone iguales</h3><p>Junta ventas e inventario de tus aparatos cuando hay internet. Empieza en el que ya tiene tus productos.</p></div><div class="juntos"><button class="btn fuerte" data-a="sincro-activar">Activar aquí</button><button class="btn" data-a="sincro-unir">Tengo un código</button></div></section>';
   return `<section class="ajuste"><div><h3>iPad y iPhone iguales</h3><p id="sincro">${esc(textoSincro())}</p></div><div class="juntos"><button class="btn fuerte" data-a="sincro-codigo">Unir otro aparato</button><button class="btn" data-a="sincro-ya">Sincronizar ahora</button><button class="enlace" data-a="sincro-quitar">Separar este aparato</button></div></section>`;
 }
 // Los aparatos unidos, para saber si están al día y poder quitar uno perdido.
 const hace = ms => ms < 90000 ? 'Conectado hace un momento' : ms < 3600000 ? `Conectado hace ${Math.round(ms / 60000)} min` : ms < DIA ? `Conectado hace ${plural(Math.round(ms / 3600000), 'hora', 'horas')}` : `Conectado hace ${plural(Math.round(ms / DIA), 'día', 'días')}`;
-const ajusteAparatos = () => Sincro.disponible && Sincro.estado.activa && rol() === 'super' ? `<section class="ajuste cuentas-l"><div><h3>Aparatos unidos</h3></div><ul id="aparatos">${listaAparatos()}</ul></section>` : '';
+const ajusteAparatos = () => Sincro.disponible && Sincro.estado.activa ? `<section class="ajuste cuentas-l"><div><h3>Aparatos unidos</h3></div><ul id="aparatos">${listaAparatos()}</ul></section>` : '';
 const listaAparatos = () => S.aparatos ? S.aparatos.map(a => `<li><button data-a="aparato" data-v="${esc(a.id)}"><span>${esc(a.nombre)}<small>${a.este ? 'Este aparato' : hace(a.hace)}</small></span>${ico('sigue')}</button></li>`).join('') : '<li class="vacio">Buscando…</li>';
 async function verAparatos() {
   if (!$('#aparatos')) return;
@@ -904,12 +906,18 @@ async function meRetiraron() {
   S.ticket = []; clearTimeout(guardaTicket); await DB.reemplazarTodo({}); Candado.olvidarTodo();
   try { sessionStorage.setItem('leoxxito-retirado', '1'); } catch { } location.reload();
 }
-const fallaSincro = e => { console.warn(e); toastEnHoja(e.message === 'ocupada' ? 'Ya hay una tienda activada. En el otro aparato toca «Unir otro aparato» y usa aquí el código.' : e.servidor ? 'El servicio no respondió bien. Intenta otra vez en un momento.' : 'Hace falta internet para este paso.'); };
+const fallaSincro = e => { console.warn(e); toastEnHoja(e.message === 'ocupada' ? (conRegistros() ? 'Ya hay una tienda activada en otro aparato. Si la buena es esta, toca allá «Separar este aparato» y vuelve a activar aquí.' : 'Ya hay una tienda activada. En el otro aparato toca «Unir otro aparato» y usa aquí el código.') : e.servidor ? 'El servicio no respondió bien. Intenta otra vez en un momento.' : 'Hace falta internet para este paso.'); };
+// Unirse reemplaza lo que hay. Un aparato con registros propios nunca se une: se activa, y son los demás los que copian de él.
+const conRegistros = () => !S.ejemplo && !Sincro.estado.activa && (S.productos.size > 0 || S.ventas.length > 0);
+const NO_SE_UNE = 'Este aparato ya tiene productos o ventas, y unirlo los reemplazaría. Toca aquí «Activar aquí» y usa el código en el otro aparato.';
 function hojaUnir() {
-  abrirHoja('Unir este aparato', `<p class="texto">En el aparato que ya tiene tus productos entra a Ajustes, toca «Unir otro aparato» y escribe aquí los 8 números.${activos().length && !S.ejemplo ? ' <b>Lo que hay en este aparato se reemplazará.</b>' : ''}</p><form id="f-unir"><label class="campo grande"><span>Código</span><input name="codigo" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="0000 0000"></label></form>`, '<button class="btn fuerte" form="f-unir">Unir</button>', 'chica');
+  if (conRegistros()) return abrirHoja('Tus registros se quedan aquí', `<p class="texto">${NO_SE_UNE}</p><p class="texto">Si lo que hay aquí era solo de prueba, usa antes «Borrar todo», al final de Ajustes.</p>`, '<button class="btn fuerte" data-a="cerrar">Entendido</button>', 'chica');
+  abrirHoja('Unir este aparato', `<p class="texto">En el aparato que ya tiene tus productos entra a Ajustes, toca «Unir otro aparato» y escribe aquí los 8 números.</p><form id="f-unir"><label class="campo grande"><span>Código</span><input name="codigo" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="0000 0000"></label></form>`, '<button class="btn fuerte" form="f-unir">Unir</button>', 'chica');
   $('#f-unir input').focus();
 }
 const unirAparato = f => unaVez(async () => {
+  // Se vuelve a mirar la base, por si otra ventana registró algo mientras tanto.
+  if (conRegistros() || (!S.ejemplo && ((await DB.todo('productos')).length || (await DB.todo('ventas')).length))) return toastEnHoja(NO_SE_UNE);
   const c = f.codigo.value.replace(/\D/g, ''); if (c.length !== 8) return toastEnHoja('El código tiene 8 números.');
   const b = $('footer .btn', hoja); b.disabled = true; b.textContent = 'Uniendo…';
   try {
@@ -921,6 +929,7 @@ const unirAparato = f => unaVez(async () => {
 });
 Object.assign(A, {
   'sincro-activar': () => {
+    if (!S.ejemplo && !conRegistros()) return toast('Actívalo primero en el aparato que tiene tus productos, y une este con el código');
     if (S.ejemplo) return toast('Primero toca «Empezar con los míos» para no enviar los productos de ejemplo');
     abrirHoja('Activar en este aparato', '<p class="texto">Se enviará una copia cifrada de tus productos y ventas. Solo tus aparatos pueden leerla. Hazlo en el que tiene los datos buenos; los demás se unen después con un código.</p>', '<button class="btn fuerte" data-a="sincro-activar-ya">Activar</button>', 'chica');
   },
@@ -933,7 +942,7 @@ Object.assign(A, {
     try { const c = await Sincro.codigo(); $('.cuerpo', hoja).innerHTML = `<p class="texto">En el otro aparato abre Leoxxito, toca «Tengo un código» y escribe:</p><p class="codigo-unir">${c.slice(0, 4)} ${c.slice(4)}</p><p class="texto">Sirve una sola vez y vence en 10 minutos. No lo compartas con nadie más.</p>`; } catch (e) { fallaSincro(e); }
   }),
   aparato: hojaAparato,
-  'aparato-quitar': v => { const a = S.aparatos.find(x => x.id === v); confirmar(`¿Quitar ${a.nombre}?`, 'Dejará de recibir tus datos desde ahora. La próxima vez que abra la app con internet, se borrará de él toda la información de la tienda, también las ventas que no haya enviado.', 'Quitar', async () => { try { await Sincro.quitar(v); cerrarHoja(); S.aparatos = null; pintar(); toast(`${a.nombre} ya no está unido`, null, 'bien'); } catch (e) { fallaSincro(e); } }); },
+  'aparato-quitar': v => { const a = S.aparatos.find(x => x.id === v); confirmar(`¿Quitar ${a.nombre}?`, 'Hazlo solo si se perdió o ya no es tuyo. Dejará de recibir tus datos desde ahora. La próxima vez que abra la app con internet, se borrará de él toda la información de la tienda, también las ventas que no haya enviado.', 'Quitar', async () => { try { await Sincro.quitar(v); cerrarHoja(); S.aparatos = null; pintar(); toast(`${a.nombre} ya no está unido`, null, 'bien'); } catch (e) { fallaSincro(e); } }); },
   'sincro-unir': hojaUnir, 'sincro-ya': () => { Sincro.sincronizar(); pintarSincro(); },
   'sincro-quitar': () => confirmar('¿Separar este aparato?', 'Conserva sus datos, pero ya no recibirá ni enviará ventas. Para volver a unirlo hará falta un código del otro aparato.', 'Separar', async () => { await Sincro.desunir(); cerrarHoja(); pintar(); }),
 });
