@@ -74,6 +74,42 @@ function desglosar(c) {
   return r;
 }
 
+/* ---------- caja ---------- */
+// En qué billetes y monedas está el dinero es un cálculo para avisar a tiempo; lo exacto es lo que se cuenta al abrir y al cerrar.
+const DENOMS = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
+const aPieza = c => Math.round(c / 50) * 50;
+function piezas(c) { const r = {}; c = aPieza(c); for (const d of DENOMS) { const n = Math.floor(c / d); if (n) { r[d] = n; c -= n * d; } } return r; }
+// Dinero que se mete para dar cambio: repartido entre billetes chicos y monedas.
+function piezasChicas(c) { const r = {}; c = aPieza(c); while (c > 0) for (const d of DENOMS) if (d <= 10000 && c >= d) { r[d] = (r[d] || 0) + 1; c -= d; } return r; }
+const juntar = (a, b, k = 1) => { const r = { ...a }; for (const d in b) { r[d] = (r[d] || 0) + k * b[d]; if (!r[d]) delete r[d]; } return r; };
+// Con qué piezas de las que hay se puede dar una cantidad exacta, de mayor a menor. null si no se puede.
+function dar(hay, c) {
+  c = aPieza(c); const no = new Set();
+  const ver = (i, c) => {
+    if (!c) return {}; if (i === DENOMS.length || no.has(i + ':' + c)) return null;
+    const d = DENOMS[i]; for (let n = Math.min(Math.floor(c / d), hay[d] || 0); n >= 0; n--) { const r = ver(i + 1, c - n * d); if (r) { if (n) r[d] = n; return r; } }
+    no.add(i + ':' + c); return null;
+  };
+  return ver(0, c);
+}
+// Quita una cantidad. Si las piezas no dan exacto, quita lo que se acerque: alguien resolvió el cambio de otra forma.
+function sacar(hay, c) {
+  const p = dar(hay, c); if (p) return juntar(hay, p, -1);
+  const r = { ...hay }; c = aPieza(c); for (const d of DENOMS) { const n = Math.min(Math.floor(c / d), r[d] || 0); if (n) { r[d] -= n; c -= n * d; if (!r[d]) delete r[d]; } } return r;
+}
+// Lo que debería haber en una caja abierta: lo contado, más lo cobrado en efectivo, más lo que entró, menos lo que salió.
+function cuentaCaja(c, ventas, conPiezas = true) {
+  const r = { ventas: 0, entra: 0, sale: 0, saldo: c.total, piezas: conPiezas && (c.conteo || !c.total) ? { ...c.conteo } : null, chico: 0 };
+  for (const o of [...ventas.filter(v => v.pago === 'efectivo'), ...c.movs].sort((a, b) => a.at - b.at)) {
+    if (o.tipo === 'entra') { r.entra += o.monto; if (r.piezas) r.piezas = juntar(r.piezas, piezasChicas(o.monto)); }
+    else if (o.tipo === 'sale') { r.sale += o.monto; if (r.piezas) r.piezas = sacar(r.piezas, o.monto); }
+    else { r.ventas += o.total; if (r.piezas) { r.piezas = juntar(r.piezas, piezas(o.recibido)); if (o.recibido > o.total) r.piezas = sacar(r.piezas, o.recibido - o.total); } }
+  }
+  r.saldo += r.ventas + r.entra - r.sale;
+  r.chico = r.piezas ? Math.min(r.saldo, DENOMS.reduce((n, d) => n + (d <= 10000 ? d * (r.piezas[d] || 0) : 0), 0)) : r.saldo;
+  return r;
+}
+
 function resumen(ventas) {
   const r = { total: 0, num: 0, ganancia: 0, sinCosto: 0, padresNum: 0, padresValor: 0, pagos: {}, productos: new Map(), dias: new Map() };
   for (const v of ventas) {
@@ -93,7 +129,7 @@ function resumen(ventas) {
   return r;
 }
 
-const TABLAS = ['productos', 'proveedores', 'ventas', 'pedidos', 'movs', 'fotos', 'kv'];
+const TABLAS = ['productos', 'proveedores', 'ventas', 'pedidos', 'movs', 'fotos', 'kv', 'cajas'];
 
 /* ---------- datos para las gráficas ---------- */
 const HORA = 3600000;
@@ -144,12 +180,14 @@ function marcas(max, n = 4) {
 
 function validarRespaldo(d) {
   if (!d || d.app !== 'leoxxito' || !d.tablas) return 'Ese archivo no es un respaldo de Leoxxito.';
+  if (d.tablas.cajas === undefined) d.tablas.cajas = []; // las copias de antes no la traen
   for (const t of TABLAS) if (!Array.isArray(d.tablas[t]) || d.tablas[t].some(x => !x || typeof x.id !== 'string')) return 'El respaldo está incompleto o dañado.';
   if (d.tablas.productos.some(p => typeof p.nombre !== 'string' || !Number.isFinite(p.precio) || !Number.isFinite(p.stock))) return 'El respaldo tiene productos dañados.';
   if (d.tablas.ventas.some(v => !Array.isArray(v.items) || !Number.isFinite(v.at) || !Number.isFinite(v.total))) return 'El respaldo tiene ventas dañadas.';
+  if (d.tablas.cajas.some(c => !Array.isArray(c.movs) || !Number.isFinite(c.abre) || !Number.isFinite(c.total))) return 'El respaldo tiene cajas dañadas.';
   if (d.tablas.pedidos.some(v => !Array.isArray(v.items))) return 'El respaldo tiene pedidos dañados.';
   if (d.tablas.fotos.some(f => !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f.data))) return 'El respaldo tiene fotos dañadas.';
   return '';
 }
 
-if (typeof module !== 'undefined') module.exports = { DIA, redondear, leerNumero, aCentavos, importe, totalDe, claveDia, inicioDia, calcularRitmos, diasRestantes, estadoDe, sugerir, billetes, desglosar, resumen, periodo, entre, serie, porCategoria, mapaHoras, marcas, validarRespaldo, TABLAS };
+if (typeof module !== 'undefined') module.exports = { DIA, redondear, leerNumero, aCentavos, importe, totalDe, claveDia, inicioDia, calcularRitmos, diasRestantes, estadoDe, sugerir, billetes, desglosar, resumen, periodo, entre, serie, porCategoria, mapaHoras, marcas, DENOMS, piezas, piezasChicas, dar, sacar, cuentaCaja, validarRespaldo, TABLAS };

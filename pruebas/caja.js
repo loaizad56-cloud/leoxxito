@@ -1,0 +1,38 @@
+// La caja del iPad: abrir, avisar del cambio, meter y sacar, cancelar, cerrar, recontar y relevo del día siguiente. Usa http://localhost:8142
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
+const R=path.join(__dirname,'..'),T={html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',woff2:'font/woff2',webmanifest:'application/manifest+json'};
+const srv=http.createServer((q,s)=>{let u=new URL(q.url,'http://x').pathname;if(u==='/')u='/index.html';const f=path.join(R,u);if(!fs.existsSync(f)){s.writeHead(404);return s.end()}s.writeHead(200,{'content-type':T[f.split('.').pop()]||'text/plain'});s.end(fs.readFileSync(f))});
+(async()=>{await new Promise(r=>srv.listen(8142,r));const b=await chromium.launch(),errs=[];
+const abrir=async(w,h)=>{const c=await b.newContext({viewport:{width:w,height:h},screen:{width:w,height:h},locale:'es-MX'}),p=await c.newPage();p.setDefaultTimeout(6000);p.on('pageerror',e=>errs.push(e.message));await p.goto('http://localhost:8142/');await p.waitForFunction(()=>S.lista);
+  await p.evaluate(async()=>{await DB.guardar({productos:[{id:'a',nombre:'Refresco',cat:'Refrescos',precio:1800,costo:1000,stock:100,min:5,unidad:'pz',activo:true,orden:1}],kv:[{id:'iniciada',v:true}]})});await p.reload();await p.waitForFunction(()=>S.lista);return p};
+const p=await abrir(1180,820),saldo=()=>p.evaluate(()=>S.dinero?.saldo),cerro=()=>p.waitForSelector('dialog',{state:'hidden'});
+// abre sola y pide contar
+await p.waitForSelector('#f-caja');await p.click('#hoja button:text-is("Abrir caja")');await p.waitForSelector('.error');
+await p.click('[data-a=caja-mas][data-v="10000"]');await p.fill('[name=d1000]','5');await p.fill('[name=d200]','5');assert.equal(await p.innerText('#suma-caja'),'$160');await p.screenshot({path:'/tmp/caja-abrir.png'});
+await p.click('#hoja button:text-is("Abrir caja")');await cerro();assert.equal(await saldo(),16000);
+// $18 con $500: no se puede dar cambio; con $50 sí
+await p.click('.ficha:has-text("Refresco")');const txt=await p.$$eval('[data-a=paga]',l=>l.map(x=>x.innerText.replace(/\s+/g,' ')));assert(txt.some(t=>t.includes('$500')?t.includes('No alcanza'):false)||!txt.some(t=>t.startsWith('$500')),txt.join('|'));assert(txt.find(t=>t.startsWith('$50 ')).includes('Cambio $32'),txt.join('|'));
+await p.screenshot({path:'/tmp/caja-vender.png'});await p.click('[data-a=paga]:has-text("$20")');await p.waitForSelector('.resultado');assert.equal(await saldo(),17800);
+await p.click('.ficha:has-text("Refresco")');await p.click('[data-v=tarjeta]');await p.waitForSelector('.resultado');assert.equal(await saldo(),17800,'la tarjeta no entra en la caja');
+// meter y sacar
+await p.click('#menu [data-v=ventas]');await p.click('[data-a=vt][data-v=caja]');await p.click('[data-a=caja-mover]');await p.fill('[name=monto]','200');await p.click('#hoja button:text("Registrar")');await cerro();assert.equal(await saldo(),37800);
+await p.click('[data-a=caja-mover]');await p.click('[data-a=caja-tipo][data-v=sale]');await p.fill('[name=monto]','5000');await p.click('#hoja button:text("Registrar")');await p.waitForSelector('.error');await p.fill('[name=monto]','100');await p.fill('[name=nota]','Pago a Sabritas');await p.click('#hoja button:text("Registrar")');await cerro();assert.equal(await saldo(),27800);
+assert((await p.innerText('.caja-hoy')).includes('Pago a Sabritas'));await p.screenshot({path:'/tmp/caja-vista.png'});
+// cancelar la venta en efectivo de esta caja la descuenta una sola vez
+const id=await p.evaluate(()=>S.ventas.find(v=>v.pago==='efectivo').id);await p.evaluate(id=>cancelarVenta(id),id);await p.waitForFunction(()=>S.dinero.saldo===26000);
+// cerrar: falta, recontar, cuadra, retiro
+await p.click('[data-a=caja-cerrar]');await p.click('[data-a=caja-modo]');await p.fill('[name=total]','250');await p.click('button:text("Ver si cuadra")');await p.waitForSelector('#hoja:has-text("Faltan $10")');await p.screenshot({path:'/tmp/caja-falta.png'});
+await p.click('[data-a=caja-recontar]');await p.fill('[name=total]','260');await p.click('button:text("Ver si cuadra")');await p.waitForSelector('#hoja:has-text("Cuadra")');await p.fill('[name=retiro]','300');await p.click('#hoja button:text-is("Cerrar caja")');await p.waitForSelector('.error');await p.fill('[name=retiro]','60');await p.click('#hoja button:text-is("Cerrar caja")');await cerro();
+let c=await p.evaluate(()=>S.cajas[0]);assert.deepEqual([c.contado,c.esperado,c.queda,c.retiro],[26000,26000,20000,6000]);await p.click('[data-a=caja-cierre]');await p.screenshot({path:'/tmp/caja-cierre.png'});await p.click('[data-a=cerrar]');
+// se recarga: el mismo día no insiste; al día siguiente ofrece confirmar en un toque
+await p.reload();await p.waitForFunction(()=>S.lista);await p.waitForTimeout(300);assert(!await p.isVisible('dialog'));
+await p.evaluate(async()=>{const c={...S.cajas[0]};c.abre-=864e5;c.cierra-=864e5;await DB.guardar({cajas:[c]})});await p.reload();await p.waitForSelector('#hoja:has-text("Sí, hay $200")');await p.screenshot({path:'/tmp/caja-igual.png'});await p.click('[data-a=caja-igual]');await cerro();assert.equal(await saldo(),20000);
+// cancelar una venta de la caja anterior: el dinero sale de la de hoy
+await p.evaluate(async()=>{const v={id:'vieja',at:S.cajas[0].abre+1,items:[{id:'a',nombre:'Refresco',precio:1800,cant:1,unidad:'pz'}],total:1800,pago:'efectivo',recibido:1800,cancelada:false,caja:S.cajas[0].id};await DB.guardar({ventas:[v]});await cargar();await cancelarVenta('vieja')});assert.equal(await saldo(),18200);
+// se quedó abierta: un solo conteo cierra la de ayer y abre la de hoy
+await p.evaluate(async()=>{const c={...cajaAbierta()};c.abre-=864e5;c.movs=c.movs.map(m=>({...m,at:m.at-864e5}));await DB.guardar({cajas:[c]})});await p.reload();await p.waitForSelector('#hoja:has-text("se quedó abierta")');await p.fill('[name=d10000]','2');await p.click('#hoja button:text-is("Empezar el día")');await cerro();assert.deepEqual(await p.evaluate(()=>[S.cajas.length,S.cajas.filter(c=>!c.cierra).length,S.dinero.saldo,S.cajas[1].contado-S.cajas[1].esperado]),[3,1,20000,1800]);
+// copia: ida y vuelta, y una copia vieja sin cajas sigue sirviendo
+assert.deepEqual(await p.evaluate(async()=>{const t={};for(const k of TABLAS)t[k]=await DB.todo(k);const d={app:'leoxxito',version:1,tablas:t};const a=validarRespaldo(JSON.parse(JSON.stringify(d)));delete d.tablas.cajas;return[!a,!validarRespaldo(d),d.tablas.cajas.length]}),[true,true,0]);
+// teléfono: no pide contar, no mete sus ventas a la caja, no muestra botones
+const t=await abrir(390,844);await t.waitForTimeout(300);assert(!await t.isVisible('dialog'));await t.click('#menu [data-v=ventas]');await t.click('[data-a=vt][data-v=caja]');assert(!await t.$('[data-a=caja-abrir],[data-a=caja-cerrar]'));await t.evaluate(async()=>{await guardarCajas([{id:'z',abre:Date.now()-9e6,abrio:'Sección B',total:50000,conteo:{10000:5},movs:[],cierra:0},{id:'y',abre:Date.now()-9e7,abrio:'Precas',total:20000,conteo:null,movs:[],cierra:Date.now()-5e7,cerro:'Precas',contado:30000,esperado:31000,efectivo:11000,retiro:0,queda:30000,piezas:null}]);pintar()});await t.screenshot({path:'/tmp/caja-tel.png'});assert(await t.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await t.click('#menu [data-v=vender]');await t.click('.ficha:has-text("Refresco")');await t.click('#barra');await t.click('[data-a=paga]');await t.waitForSelector('.resultado');assert.equal(await t.evaluate(()=>S.ventas[0].caja),undefined);
+assert.deepEqual(errs,[]);console.log('caja: ok');process.exit()})().catch(e=>{console.error(e);process.exit(1)});

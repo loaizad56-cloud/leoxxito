@@ -2,7 +2,7 @@
 const {chromium}=require('playwright'),assert=require('assert'),http=require('http'),fs=require('fs'),path=require('path');
 const R=path.join(__dirname,'..'),T={html:'text/html',js:'text/javascript',css:'text/css',woff2:'font/woff2',png:'image/png',webmanifest:'application/json'};
 (async()=>{const s=http.createServer((q,r)=>{const f=path.join(R,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'));fs.readFile(f,(e,b)=>{r.writeHead(e?404:200,{'content-type':T[f.split('.').pop()]||'text/plain'});r.end(b)})});await new Promise(o=>s.listen(8139,o));
-const b=await chromium.launch(),c=await b.newContext({viewport:{width:1180,height:820}}),errs=[];let p=await c.newPage();const oye=p=>p.on('pageerror',e=>errs.push(e.message));oye(p);
+const b=await chromium.launch(),c=await b.newContext({viewport:{width:1180,height:820}}),errs=[];await c.addInitScript(()=>localStorage.setItem('leoxxito-caja-luego',new Date().toLocaleDateString('sv')));let p=await c.newPage();const oye=p=>p.on('pageerror',e=>errs.push(e.message));oye(p);
 const U='http://localhost:8139/',tec=async t=>{for(const k of t)await p.click(`#candado [data-c="${k}"]`)},ab=()=>p.evaluate(()=>document.querySelector('#candado').open),fuera=()=>p.waitForFunction(()=>!document.querySelector('#candado').open),titulo=t=>p.waitForSelector(`#candado h2:text("${t}")`),sub=t=>p.waitForSelector(`#c-sub:has-text("${t}")`);
 await p.goto(U);await p.click('[data-a=ver-ejemplo]');await p.waitForSelector('.ficha');assert(!await ab());
 await p.click('#menu [data-v=ajustes]');await p.click('[data-a=clave-crear]');await tec('111111');await sub('fácil');await tec('482613');await titulo('Escríbela otra vez');await tec('482610');await sub('No coincide');await tec('482613');

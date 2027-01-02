@@ -4,7 +4,7 @@ const DB = (() => {
   const PRUEBA = !!window.LEOXXITO_PRUEBA;
   const mem = Object.fromEntries(TABLAS.map(t => [t, new Map()]));
   // Lo que se comparte entre aparatos. El ticket a medias, los avisos vistos y la contraseña son de cada uno.
-  const COMPARTIDAS = ['productos', 'proveedores', 'ventas', 'movs', 'fotos', 'kv'], KV = ['cats', 'ajustes', 'borrador', 'cuentas'];
+  const COMPARTIDAS = ['productos', 'proveedores', 'ventas', 'movs', 'fotos', 'kv', 'cajas'], KV = ['cats', 'ajustes', 'borrador', 'cuentas'];
   const seComparte = (t, id) => COMPARTIDAS.includes(t) && (t !== 'kv' || KV.includes(id));
   let db, canal, alCambiar = () => {};
   const api = { rev: 0, alEncolar: () => {} };
@@ -16,7 +16,7 @@ const DB = (() => {
   async function abrir(cb) {
     if (cb) alCambiar = cb;
     if (PRUEBA) return;
-    const r = indexedDB.open('leoxxito', 2);
+    const r = indexedDB.open('leoxxito', 3);
     r.onupgradeneeded = () => {
       for (const t of ['cola', 'sinc']) if (!r.result.objectStoreNames.contains(t)) r.result.createObjectStore(t, { keyPath: 'id' });
       for (const t of TABLAS) {

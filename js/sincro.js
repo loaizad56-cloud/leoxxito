@@ -41,8 +41,8 @@ const Sincro = (() => {
     window.addEventListener('online', () => { fallos = 0; sincronizar(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { fallos = 0; sincronizar(); } });
     const c = await DB.conf(); if (!c) return;
-    // Desde la versión 8 también viajan las cuentas: se vuelve a leer todo una vez, por si otro aparato las mandó cuando este aún no las entendía.
-    if (c.esquema !== 2) { c.turno = 0; c.esquema = 2; await DB.guardarConf({ turno: 0, esquema: 2 }); }
+    // Las cuentas (versión 8) y las cajas (versión 13) también viajan: se vuelve a leer todo una vez, por si otro aparato las mandó cuando este aún no las entendía.
+    if (c.esquema !== 3) { c.turno = 0; c.esquema = 3; await DB.guardarConf({ turno: 0, esquema: 3 }); }
     await usar(c); estado.ultima = c.ultima || 0; estado.pendientes = await DB.pendientes(); alCambiar(); sincronizar();
   }
   const programar = () => { clearTimeout(reloj); if (conf) reloj = setTimeout(sincronizar, fallos ? Math.min(300000, 15000 * 2 ** fallos) : 20000); };
@@ -84,7 +84,7 @@ const Sincro = (() => {
     // Si la respuesta se pierde, el segundo intento usa la misma llave y encuentra su tienda ya creada.
     const { secreto, aparato } = alta ||= { secreto: azar(), aparato: azar() }, d = await derivar(secreto, 'leoxxito-tienda');
     await rpc('crear_tienda', { p_llave: d.id, p_aparato: aparato }); alta = null;
-    const c = { secreto, aparato, turno: 0, esquema: 2 }; await DB.encolarTodo(c); await usar(c); alCambiar(); await sincronizar();
+    const c = { secreto, aparato, turno: 0, esquema: 3 }; await DB.encolarTodo(c); await usar(c); alCambiar(); await sincronizar();
   }
   async function codigo() {
     const n = crypto.getRandomValues(new Uint32Array(2)), c = String((n[0] * 4294967296 + n[1]) % 100000000 | 0).replace('-', '').padStart(8, '0').slice(-8), d = await derivar(c, 'leoxxito-enlace');
@@ -96,7 +96,7 @@ const Sincro = (() => {
     const aparato = azar(), d = await derivar(c, 'leoxxito-enlace'), r = await rpc('tomar_enlace', { p_id: d.id, p_aparato: aparato });
     if (r === 'espera' || !r) return r || '';
     const { secreto } = await descifrar(d.aes, r);
-    await DB.reemplazarTodo({ kv: [{ id: 'iniciada', v: true }] }, { secreto, aparato, turno: 0, esquema: 2 }); await usar({ secreto, aparato, turno: 0, esquema: 2 });
+    await DB.reemplazarTodo({ kv: [{ id: 'iniciada', v: true }] }, { secreto, aparato, turno: 0, esquema: 3 }); await usar({ secreto, aparato, turno: 0, esquema: 3 });
     await sincronizar(); return 'listo';
   }
   async function aparatos() {

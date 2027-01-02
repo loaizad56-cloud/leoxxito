@@ -5,7 +5,7 @@ const R=path.join(__dirname,'..'),T={html:'text/html',js:'text/javascript',css:'
 const b=await chromium.launch(),errs=[];
 const U='http://localhost:8141/',foto=(p,n)=>p.screenshot({path:`${__dirname}/s-q-${n}.png`});
 await Promise.all([['h',1180,820],['i',390,844]].map(async([k,w,h])=>{
-const c=await b.newContext({viewport:{width:w,height:h},locale:'es-MX'}),p=await c.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>errs.push(e.message));
+const c=await b.newContext({viewport:{width:w,height:h},locale:'es-MX'});await c.addInitScript(()=>localStorage.setItem('leoxxito-caja-luego',new Date().toLocaleDateString('sv')));const p=await c.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>errs.push(e.message));
 const tec=async t=>{for(const x of t)await p.click(`#candado [data-c="${x}"]`)},fuera=()=>p.waitForFunction(()=>!document.querySelector('#candado').open),entra=async(n,t)=>{await p.click(`.elegir-cuenta button:has-text("${n}")`);await tec(t);await fuera()},sale=()=>p.evaluate(()=>A.bloquear());
 await p.goto(U);await p.click('[data-a=ver-ejemplo]');await p.waitForSelector('.ficha');
 // ya había contraseña: pasa a ser la del super administrador, con su código
@@ -26,6 +26,9 @@ await p.click('.ficha:has-text("Mazapán")');if(k==='i')await p.click('#barra');
 assert.equal(await p.evaluate(()=>S.ventas.at(-1).quien),'v1');const id=await p.evaluate(()=>S.ventas.at(-1).id);
 // un código desconocido escrito en el buscador tampoco abre el alta
 await p.click('[data-a=nueva-venta]').catch(()=>{});await p.evaluate(()=>{S.hecha=null;pintar()});await p.fill('#busca','7501234567890');await p.press('#busca','Enter');await p.waitForTimeout(100);assert.equal(await p.locator('#f-prod').count(),0);await p.fill('#busca','');
+// la caja: quien vende la abre y la cierra, sin ver cuánto debería haber ni poder meter o sacar
+if(k==='h'){await p.click('[data-a=caja-abrir]');await p.fill('[name=d10000]','3');await p.click('#hoja button:text-is("Abrir caja")');await p.waitForSelector('dialog#hoja',{state:'hidden'});await foto(p,k+'-caja-v');assert.doesNotMatch(await p.innerText('.caja'),/\$300/);assert(!await p.evaluate(()=>puede('caja-mover')||puede('caja-cerrar')));
+await p.click('[data-a=caja]');await p.fill('[name=d10000]','2');await p.click('#hoja button:text-is("Cerrar caja")');await p.waitForSelector('dialog#hoja',{state:'hidden'});assert.deepEqual(await p.evaluate(()=>[S.cajas[0].abrio,S.cajas[0].cerro,S.cajas[0].contado-S.cajas[0].esperado]),['Sección B','Sección B',-10000])}else assert.equal(await p.locator('.caja').count(),0);
 // no cancela lo de otros ni lo que ya tiene rato
 await p.evaluate(()=>cancelarVenta(S.ventas[0].id));await p.evaluate(id=>{const v=S.ventas.find(x=>x.id===id);v.at-=700000;return cancelarVenta(id)},id);assert.equal(await p.evaluate(id=>S.ventas.find(x=>x.id===id).cancelada,id),false);
 // el administrador: inventario y estadísticas, pero no cuentas, ni borrar, ni unir aparatos

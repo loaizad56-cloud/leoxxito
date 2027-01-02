@@ -27,7 +27,7 @@ const R = path.join(__dirname, '..'), T = { html: 'text/html', js: 'text/javascr
   });
   await new Promise(r => srv.listen(8127, r));
   const b = await chromium.launch(), errs = [];
-  const aparato = async (w, h) => { const c = await b.newContext({ viewport: { width: w, height: h }, locale: 'es-MX' }); c.setDefaultTimeout(8000); await c.addInitScript(() => { window.LEOXXITO_SERVIDOR = { url: 'http://localhost:8127', clave: 'x' }; localStorage.setItem('leoxxito-clave-aviso', '1'); }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:8127/'); return [c, p]; };
+  const aparato = async (w, h) => { const c = await b.newContext({ viewport: { width: w, height: h }, locale: 'es-MX' }); c.setDefaultTimeout(8000); await c.addInitScript(()=>localStorage.setItem('leoxxito-caja-luego',new Date().toLocaleDateString('sv'))); await c.addInitScript(() => { window.LEOXXITO_SERVIDOR = { url: 'http://localhost:8127', clave: 'x' }; localStorage.setItem('leoxxito-clave-aviso', '1'); }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:8127/'); return [c, p]; };
   const [ca, A] = await aparato(1180, 820), [cb, B] = await aparato(390, 844);
   const crear = async (p, n, $, s) => { await p.evaluate(() => A.ir('inventario')); await p.click('[data-a=nuevo]'); await p.fill('[name=nombre]', n); await p.fill('[name=precio]', $); await p.fill('[name=stock]', s); await p.click('footer .fuerte'); await p.waitForSelector('#hoja', { state: 'hidden' }); await p.evaluate(() => A.ir('vender')); };
   const vender = (p, n, k = 1) => p.evaluate(async ([n, k]) => { const x = activos().find(p => p.nombre === n); S.ticket = [{ id: x.id, nombre: x.nombre, cant: k, precio: x.precio, costo: x.costo, unidad: x.unidad }]; await registrarVenta('efectivo', totalDe(S.ticket)); return S.ventas.at(-1).id; }, [n, k]);
@@ -75,6 +75,14 @@ const R = path.join(__dirname, '..'), T = { html: 'text/html', js: 'text/javascr
   // llega algo justo mientras se cobra: la venta en pantalla no se toca
   await B.evaluate(() => { S.hecha = null; S.ticket = []; agregar(activos().find(p => p.nombre === 'Takis').id); }); await vender(A, 'Takis', 2); await sinc(); assert.equal(await B.evaluate(() => S.ticket.length), 1); assert.equal(await stock(B, 'Takis'), 10);
   await B.evaluate(() => registrarVenta('efectivo', 100000)); d = await iguales('mientras se cobra'); assert.equal(d.p.find(x => x[0] === 'Takis')[2], 9);
+
+  // la caja del iPad se ve en el teléfono, con lo cobrado allí y sin lo que vende el teléfono
+  await A.evaluate(() => guardarCajas([nuevaCaja(50000, { 10000: 5 })])); const antesC = await A.evaluate(() => S.ventas.length); await vender(A, 'Mazapan', 2); await vender(B, 'Mazapan'); await sinc();
+  assert.deepEqual(await Promise.all([A, B].map(p => p.evaluate(() => S.dinero.saldo))), [51400, 51400]); assert.equal(await A.evaluate(() => S.ventas.length), antesC + 2);
+  // si el teléfono tenía la versión anterior cuando se abrió la caja, al actualizarse la recupera sin perder nada
+  const conC = await foto(B); await B.evaluate(async () => { await new Promise((ok, no) => { const r = indexedDB.open('leoxxito'); r.onsuccess = () => { const x = r.result.transaction(['cajas', 'sinc'], 'readwrite'); x.objectStore('cajas').clear(); const g = x.objectStore('sinc').get('conf'); g.onsuccess = () => x.objectStore('sinc').put({ ...g.result, esquema: 2 }); x.oncomplete = () => { r.result.close(); ok(); }; x.onerror = no; }; }); });
+  await B.reload(); await B.waitForFunction(() => S.lista && Sincro.estado.activa); await B.waitForFunction(() => S.dinero?.saldo === 51400); assert.equal(await foto(B), conC);
+  await A.evaluate(() => guardarCajas([cerrada(cajaAbierta(), { total: 51400, piezas: null })])); await sinc(); assert.deepEqual(await B.evaluate(() => [!!cajaAbierta(), ultimaCerrada().esperado]), [false, 51400]);
 
   // mucho movimiento a la vez, con la sincronización corriendo
   await Promise.all([A, B].map(async p => { for (let i = 0; i < 25; i++) { await vender(p, 'Coca'); if (i % 4 === 0) p.evaluate(() => Sincro.sincronizar()); } }));

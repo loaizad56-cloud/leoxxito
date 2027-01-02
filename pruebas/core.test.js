@@ -17,3 +17,14 @@ t.test('gráficas: periodos, series, horas y ejes', () => {
   const h = c.mapaHoras([v(new Date(2027, 0, 11, 9).getTime(), 400), v(new Date(2027, 0, 4, 9).getTime(), 200)], ahora); assert.equal(h.celdas[0][9], 300); assert.equal(h.dias, 2);
   assert.deepEqual(c.marcas(930), [0, 250, 500, 750, 1000]); assert.deepEqual(c.marcas(0), [0, 1]); for (const m of [1, 7, 99, 1234, 98765]) assert.ok(c.marcas(m).at(-1) >= m);
 });
+
+t.test('caja: cambio posible, saldo exacto y piezas que siguen al dinero', () => {
+  a.deepEqual(c.dar({ 5000: 1, 2000: 3 }, 6000), { 2000: 3 }); a.equal(c.dar({ 5000: 1, 2000: 1 }, 6000), null); a.deepEqual(c.dar({}, 0), {});
+  const suma = p => c.DENOMS.reduce((n, d) => n + d * (p[d] || 0), 0);
+  for (const x of [50, 20000, 123450, 99950]) { a.equal(suma(c.piezas(x)), x); a.equal(suma(c.piezasChicas(x)), x); }
+  const caja = { total: 30000, conteo: { 10000: 2, 5000: 1, 1000: 4, 500: 2 }, movs: [{ at: 5, tipo: 'entra', monto: 20000 }, { at: 6, tipo: 'sale', monto: 5000 }] };
+  const r = c.cuentaCaja(caja, [{ at: 1, pago: 'efectivo', total: 3500, recibido: 5000 }, { at: 2, pago: 'tarjeta', total: 9900, recibido: 9900 }]);
+  a.equal(r.saldo, 48500); a.equal(suma(r.piezas), 48500); a.equal(r.ventas, 3500);
+  a.equal(c.cuentaCaja({ total: 1000, conteo: null, movs: [] }, []).piezas, null);
+  const muchas = Array.from({ length: 600 }, (_, i) => ({ at: i, pago: 'efectivo', total: 1850, recibido: 20000 })), antes = Date.now(); c.cuentaCaja(caja, muchas); a.ok(Date.now() - antes < 500);
+});
