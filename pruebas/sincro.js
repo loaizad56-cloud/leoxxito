@@ -83,6 +83,8 @@ const R = path.join(__dirname, '..'), T = { html: 'text/html', js: 'text/javascr
   const conC = await foto(B); await B.evaluate(async () => { await new Promise((ok, no) => { const r = indexedDB.open('leoxxito'); r.onsuccess = () => { const x = r.result.transaction(['cajas', 'sinc'], 'readwrite'); x.objectStore('cajas').clear(); const g = x.objectStore('sinc').get('conf'); g.onsuccess = () => x.objectStore('sinc').put({ ...g.result, esquema: 2 }); x.oncomplete = () => { r.result.close(); ok(); }; x.onerror = no; }; }); });
   await B.reload(); await B.waitForFunction(() => S.lista && Sincro.estado.activa); await B.waitForFunction(() => S.dinero?.saldo === 51400); assert.equal(await foto(B), conC);
   await A.evaluate(() => guardarCajas([cerrada(cajaAbierta(), { total: 51400, piezas: null })])); await sinc(); assert.deepEqual(await B.evaluate(() => [!!cajaAbierta(), ultimaCerrada().esperado]), [false, 51400]);
+  // se elimina desde el teléfono y desaparece también del iPad
+  await B.evaluate(() => quitarCajas([ultimaCerrada().id])); await sinc(); assert.deepEqual(await Promise.all([A, B].map(p => p.evaluate(async () => [S.cajas.length, (await DB.todo('cajas')).length]))), [[0, 0], [0, 0]]); assert.equal(await A.evaluate(() => S.ventas.length), antesC + 2);
 
   // mucho movimiento a la vez, con la sincronización corriendo
   await Promise.all([A, B].map(async p => { for (let i = 0; i < 25; i++) { await vender(p, 'Coca'); if (i % 4 === 0) p.evaluate(() => Sincro.sincronizar()); } }));

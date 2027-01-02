@@ -4,8 +4,8 @@
 const ROLES = { super: 'Super administrador', admin: 'Administrador', venta: 'Solo vende' };
 const CUENTAS_NUEVAS = [['super', 'Super administrador', 'super'], ['admin', 'Administrador', 'admin'], ['v1', 'Sección B', 'venta'], ['v2', 'Precas', 'venta']];
 const COLOR_CUENTA = { super: '#ffc93d', admin: '#b3a1ff', v1: '#6db8ff', v2: '#ff9ccb' };
-const SOLO_SUPER = new Set(['cuentas-crear', 'cuenta', 'cuenta-pausa', 'aparato', 'aparato-quitar', 'borrar-todo', 'sincro-activar', 'sincro-activar-ya', 'sincro-codigo', 'sincro-unir', 'sincro-quitar', 'clave-crear', 'clave-cambiar', 'clave-quitar', 'restaurar', 'respaldar', 'ajustes', 'sincro-ya', 'buscar-version', 'clave-min']);
-const PARA_VENDER = new Set(['ir', 'cat', 'agregar', 'mas', 'menos', 'cantidad', 'poner', 'vaciar', 'devolver', 'ver-ticket', 'cobrar', 'tecla', 'registrar', 'paga', 'paga-con', 'nueva-venta', 'deshacer-venta', 'ver-venta', 'cancelar-venta', 'cerrar', 'confirmado', 'bloquear', 'actualizar', 'caja', 'caja-abrir', 'caja-igual', 'caja-contar', 'caja-modo', 'caja-mas', 'caja-menos']);
+const SOLO_SUPER = new Set(['cuentas-crear', 'cuenta', 'cuenta-pausa', 'aparato', 'aparato-quitar', 'borrar-todo', 'sincro-activar', 'sincro-activar-ya', 'sincro-codigo', 'sincro-unir', 'sincro-quitar', 'clave-crear', 'clave-cambiar', 'clave-quitar', 'restaurar', 'respaldar', 'ajustes', 'sincro-ya', 'buscar-version', 'clave-min', 'caja-borrar', 'caja-borrar-todas']);
+const PARA_VENDER = new Set(['ir', 'cat', 'agregar', 'mas', 'menos', 'cantidad', 'poner', 'vaciar', 'devolver', 'ver-ticket', 'cobrar', 'tecla', 'registrar', 'paga', 'paga-con', 'nueva-venta', 'deshacer-venta', 'ver-venta', 'cancelar-venta', 'cerrar', 'confirmado', 'bloquear', 'actualizar', 'caja', 'caja-abrir', 'caja-igual', 'caja-contar', 'caja-modo', 'caja-mas', 'caja-menos', 'caja-cerrar', 'caja-recontar', 'caja-asi', 'caja-guia', 'caja-seguir']);
 
 const yo = () => S.cuentas.find(c => c.id === S.yo);
 // Sin cuentas creadas la app funciona como siempre, con todo a la mano.

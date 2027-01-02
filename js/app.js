@@ -37,6 +37,7 @@ const fFecha = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long' 
 
 /* ---------- iconos ---------- */
 const TRAZOS = {
+  caja: '<path d="M4 12h16v7H4zM7 12V6h7v6M17 12V8M10 15.5h4"/>',
   vender: '<path d="M5 8h14l-1.2 11.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
   inventario: '<path d="M4 5v15M20 5v15M4 12h16M4 19h16"/><path d="M7 8h4v4H7zM14 14h3v5h-3z"/>',
   pedidos: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
@@ -168,8 +169,8 @@ function pintarMenu() {
   const b = (id, t, n = 0) => `<button data-a="ir" data-v="${id}" ${S.vista === id ? 'aria-current="page"' : ''}>${ico(id)}<span>${t}</span>${n ? `<b aria-label="${n} pendientes">${n}</b>` : ''}</button>`;
   const nueva = S.nueva ? `<button class="nueva" data-a="actualizar" aria-label="Actualizar la app">${ico('renovar')}<span>Actualizar</span></button>` : '';
   const salir = S.cuentas.length ? `<button class="cerrojo salir${rol() === 'super' ? '' : ' sola'}" data-a="bloquear" aria-label="Salir de ${esc(yo()?.nombre || 'la cuenta')}">${yo() ? cara(yo()) : ico('salir')}<span>Salir</span></button>` : '';
-  if (!administra()) { $('#menu').innerHTML = `<div class="marca"><i>${LEON}</i>${LOGO}</div>${b('vender', 'Vender')}<div class="hueco"></div>${nueva}${salir}`; return; }
-  $('#menu').innerHTML = `<div class="marca"><i>${LEON}</i>${LOGO}</div>${b('vender', 'Vender')}${b('ventas', 'Ventas')}${b('inventario', 'Inventario')}${b('pedidos', 'Pedidos')}${b('padres', 'Padres')}
+  if (!administra()) { $('#menu').innerHTML = `<div class="marca"><i>${LEON}</i>${LOGO}</div>${b('vender', 'Vender')}${botonCaja()}<div class="hueco"></div>${nueva}${salir}`; return; }
+  $('#menu').innerHTML = `<div class="marca"><i>${LEON}</i>${LOGO}</div>${b('vender', 'Vender')}${botonCaja()}${b('ventas', 'Ventas')}${b('inventario', 'Inventario')}${b('pedidos', 'Pedidos')}${b('padres', 'Padres')}
     ${nueva}<button class="campana" data-a="avisos">${ico('campana')}<span>Avisos</span>${bajos ? `<b class="alerta" aria-label="${bajos} productos por surtir">${bajos}</b>` : ''}</button>${rol() === 'super' ? b('ajustes', 'Ajustes') : ''}${salir || Candado.datos?.pin ? salir || `<button class="cerrojo" data-a="bloquear">${ico('candado')}<span>Bloquear</span></button>` : ''}`;
 }
 
@@ -783,7 +784,7 @@ const A = {
   bloquear: () => Candado.bloquear(), de: v => { S.de = v === '*' ? null : v; pintar1(); }, cuenta: hojaCuenta, 'cuenta-pausa': pausarCuenta, 'cuentas-crear': () => Candado.datos?.pin ? hojaCrearCuentas() : Candado.crear(hojaCrearCuentas), 'clave-crear': () => Candado.crear(), 'clave-cambiar': () => Candado.cambiar(), 'clave-quitar': () => Candado.quitar(),
   caja: hojaCaja, 'caja-abrir': () => { conteo = null; hojaAbrirCaja(); }, 'caja-igual': cajaIgual, 'caja-contar': () => { conteo = null; hojaConteo('abrir'); }, 'caja-cerrar': () => { conteo = null; hojaConteo('cerrar'); }, 'caja-recontar': () => hojaConteo('cerrar', !conteo?.piezas),
   'caja-modo': (v, b) => hojaConteo(v, !!b.dataset.n), 'caja-mas': v => pasoConteo(v, 1), 'caja-menos': v => pasoConteo(v, -1), 'caja-mover': hojaDinero, 'caja-cierre': hojaCierre,
-  'caja-tipo': (v, b) => { const f = $('#f-dinero'); f.tipo.value = v; f.nota.placeholder = v === 'entra' ? 'Más cambio' : 'Pago a proveedor'; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); f.monto.focus(); },
+  'caja-monto': v => { $('#f-dinero').monto.value = v; }, 'caja-nota': v => { $('#f-dinero').nota.value = v; }, 'caja-guia': hojaGuia, 'caja-seguir': seguirGuia, 'caja-asi': cerrarAsi, 'caja-borrar': borrarCaja, 'caja-borrar-todas': borrarCierres,
   'poner-en': (v, b) => { const c = $('#f-prod').elements[b.dataset.n]; c.value = v; marcarRapidos(c); },
   cerrar: cerrarHoja,
   actualizar: async () => {

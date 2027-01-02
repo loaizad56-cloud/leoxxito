@@ -7,7 +7,7 @@ const abrir=async(w,h)=>{const c=await b.newContext({viewport:{width:w,height:h}
   await p.evaluate(async()=>{await DB.guardar({productos:[{id:'a',nombre:'Refresco',cat:'Refrescos',precio:1800,costo:1000,stock:100,min:5,unidad:'pz',activo:true,orden:1}],kv:[{id:'iniciada',v:true}]})});await p.reload();await p.waitForFunction(()=>S.lista);return p};
 const p=await abrir(1180,820),saldo=()=>p.evaluate(()=>S.dinero?.saldo),cerro=()=>p.waitForSelector('dialog',{state:'hidden'});
 // abre sola y pide contar
-await p.waitForSelector('#f-caja');await p.click('#hoja button:text-is("Abrir caja")');await p.waitForSelector('.error');
+await p.waitForSelector('.guia');await p.screenshot({path:'/tmp/caja-guia.png'});await p.click('[data-a=caja-seguir]');await p.waitForSelector('#f-caja');await p.click('#hoja button:text-is("Abrir caja")');await p.waitForSelector('.error');
 await p.click('[data-a=caja-mas][data-v="10000"]');await p.fill('[name=d1000]','5');await p.fill('[name=d200]','5');assert.equal(await p.innerText('#suma-caja'),'$160');await p.screenshot({path:'/tmp/caja-abrir.png'});
 await p.click('#hoja button:text-is("Abrir caja")');await cerro();assert.equal(await saldo(),16000);
 // $18 con $500: no se puede dar cambio; con $50 sí
@@ -15,14 +15,14 @@ await p.click('.ficha:has-text("Refresco")');const txt=await p.$$eval('[data-a=p
 await p.screenshot({path:'/tmp/caja-vender.png'});await p.click('[data-a=paga]:has-text("$20")');await p.waitForSelector('.resultado');assert.equal(await saldo(),17800);
 await p.click('.ficha:has-text("Refresco")');await p.click('[data-v=tarjeta]');await p.waitForSelector('.resultado');assert.equal(await saldo(),17800,'la tarjeta no entra en la caja');
 // meter y sacar
-await p.click('#menu [data-v=ventas]');await p.click('[data-a=vt][data-v=caja]');await p.click('[data-a=caja-mover]');await p.fill('[name=monto]','200');await p.click('#hoja button:text("Registrar")');await cerro();assert.equal(await saldo(),37800);
-await p.click('[data-a=caja-mover]');await p.click('[data-a=caja-tipo][data-v=sale]');await p.fill('[name=monto]','5000');await p.click('#hoja button:text("Registrar")');await p.waitForSelector('.error');await p.fill('[name=monto]','100');await p.fill('[name=nota]','Pago a Sabritas');await p.click('#hoja button:text("Registrar")');await cerro();assert.equal(await saldo(),27800);
+await p.click('#menu [data-v=ventas]');await p.click('[data-a=vt][data-v=caja]');await p.click('[data-a=caja-mover][data-v=entra]');await p.click('[data-a=caja-monto][data-v="200"]');await p.click('#hoja footer .fuerte');await cerro();assert.equal(await saldo(),37800);
+await p.click('[data-a=caja-mover][data-v=sale]');await p.screenshot({path:'/tmp/caja-sacar.png'});await p.fill('[name=monto]','5000');await p.click('#hoja button:text-is("Sacar")');await p.waitForSelector('.error');await p.fill('[name=monto]','100');await p.fill('[name=nota]','Pago a Sabritas');await p.click('#hoja button:text-is("Sacar")');await cerro();assert.equal(await saldo(),27800);
 assert((await p.innerText('.caja-hoy')).includes('Pago a Sabritas'));await p.screenshot({path:'/tmp/caja-vista.png'});
 // cancelar la venta en efectivo de esta caja la descuenta una sola vez
 const id=await p.evaluate(()=>S.ventas.find(v=>v.pago==='efectivo').id);await p.evaluate(id=>cancelarVenta(id),id);await p.waitForFunction(()=>S.dinero.saldo===26000);
 // cerrar: falta, recontar, cuadra, retiro
-await p.click('[data-a=caja-cerrar]');await p.click('[data-a=caja-modo]');await p.fill('[name=total]','250');await p.click('button:text("Ver si cuadra")');await p.waitForSelector('#hoja:has-text("Faltan $10")');await p.screenshot({path:'/tmp/caja-falta.png'});
-await p.click('[data-a=caja-recontar]');await p.fill('[name=total]','260');await p.click('button:text("Ver si cuadra")');await p.waitForSelector('#hoja:has-text("Cuadra")');await p.fill('[name=retiro]','300');await p.click('#hoja button:text-is("Cerrar caja")');await p.waitForSelector('.error');await p.fill('[name=retiro]','60');await p.click('#hoja button:text-is("Cerrar caja")');await cerro();
+await p.click('[data-a=caja-cerrar]');await p.click('[data-a=caja-modo]');await p.fill('[name=total]','250');await p.click('button:text("Ya conté")');await p.waitForSelector('#hoja:has-text("Faltan $10")');await p.screenshot({path:'/tmp/caja-falta.png'});
+await p.click('[data-a=caja-recontar]');await p.fill('[name=total]','260');await p.click('button:text("Ya conté")');await p.waitForSelector('#hoja:has-text("Todo cuadra")');await p.click('#hoja summary');await p.fill('[name=retiro]','300');await p.click('#hoja button:text-is("Cerrar caja")');await p.waitForSelector('.error');await p.fill('[name=retiro]','60');await p.click('#hoja button:text-is("Cerrar caja")');await cerro();
 let c=await p.evaluate(()=>S.cajas[0]);assert.deepEqual([c.contado,c.esperado,c.queda,c.retiro],[26000,26000,20000,6000]);await p.click('[data-a=caja-cierre]');await p.screenshot({path:'/tmp/caja-cierre.png'});await p.click('[data-a=cerrar]');
 // se recarga: el mismo día no insiste; al día siguiente ofrece confirmar en un toque
 await p.reload();await p.waitForFunction(()=>S.lista);await p.waitForTimeout(300);assert(!await p.isVisible('dialog'));
@@ -31,6 +31,11 @@ await p.evaluate(async()=>{const c={...S.cajas[0]};c.abre-=864e5;c.cierra-=864e5
 await p.evaluate(async()=>{const v={id:'vieja',at:S.cajas[0].abre+1,items:[{id:'a',nombre:'Refresco',precio:1800,cant:1,unidad:'pz'}],total:1800,pago:'efectivo',recibido:1800,cancelada:false,caja:S.cajas[0].id};await DB.guardar({ventas:[v]});await cargar();await cancelarVenta('vieja')});assert.equal(await saldo(),18200);
 // se quedó abierta: un solo conteo cierra la de ayer y abre la de hoy
 await p.evaluate(async()=>{const c={...cajaAbierta()};c.abre-=864e5;c.movs=c.movs.map(m=>({...m,at:m.at-864e5}));await DB.guardar({cajas:[c]})});await p.reload();await p.waitForSelector('#hoja:has-text("se quedó abierta")');await p.fill('[name=d10000]','2');await p.click('#hoja button:text-is("Empezar el día")');await cerro();assert.deepEqual(await p.evaluate(()=>[S.cajas.length,S.cajas.filter(c=>!c.cierra).length,S.dinero.saldo,S.cajas[1].contado-S.cajas[1].esperado]),[3,1,20000,1800]);
+// eliminar: pide confirmar, no toca ventas ni productos, y deja la abierta si se borran los cierres
+await p.click('#menu [data-v=ventas]');await p.click('[data-a=vt][data-v=caja]');await p.screenshot({path:'/tmp/caja-vista2.png'});const queda=()=>p.evaluate(async()=>[(await DB.todo('ventas')).length,(await DB.todo('productos')).length,(await DB.todo('cajas')).length]);const q0=await queda();
+await p.click('[data-a=caja-cierre]');await p.click('#hoja [data-a=caja-borrar]');await p.click('[data-a=confirmado]');await cerro();assert.deepEqual(await queda(),[q0[0],q0[1],2]);
+await p.evaluate(()=>guardarCajas([{...ultimaCerrada(),id:'otra'}]).then(pintar));await p.click('[data-a=caja-borrar-todas]');await p.click('[data-a=confirmado]');await cerro();assert.deepEqual(await queda(),[q0[0],q0[1],1]);assert(await p.evaluate(()=>!!cajaAbierta()));
+await p.click('[data-a=caja-borrar]');await p.click('[data-a=confirmado]');await cerro();assert.equal((await queda())[2],0);assert.equal(await p.evaluate(()=>S.dinero),null);await p.click('#menu [data-a=caja]');await p.waitForSelector('#f-caja');await p.click('[data-a=cerrar]');await p.evaluate(()=>guardarCajas([nuevaCaja(100,null)]));
 // copia: ida y vuelta, y una copia vieja sin cajas sigue sirviendo
 assert.deepEqual(await p.evaluate(async()=>{const t={};for(const k of TABLAS)t[k]=await DB.todo(k);const d={app:'leoxxito',version:1,tablas:t};const a=validarRespaldo(JSON.parse(JSON.stringify(d)));delete d.tablas.cajas;return[!a,!validarRespaldo(d),d.tablas.cajas.length]}),[true,true,0]);
 // teléfono: no pide contar, no mete sus ventas a la caja, no muestra botones
